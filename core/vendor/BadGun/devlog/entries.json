@@ -1,0 +1,82 @@
+[
+  {
+    "slug": "001-the-gun-factory-is-open",
+    "number": "001",
+    "title": "The Gun Factory Is Open",
+    "date": "2026-11-23",
+    "summary": "Day one: one rifle blueprint, three worlds, and a muzzle shaped like a trumpet.",
+    "cover": "assets/001/banner.webp"
+  },
+  {
+    "slug": "002-seven-weapons-walk-into-a-factory",
+    "number": "002",
+    "title": "Seven Weapons Walk Into a Factory",
+    "date": "2026-11-23",
+    "summary": "Pistols, shotguns, snipers, machine guns, SMGs and crossbows. Plus 30 new parts, and an official statement regarding bees.",
+    "cover": "assets/002/banner.webp"
+  },
+  {
+    "slug": "003-duct-tape-double-barrels-and-bows",
+    "number": "003",
+    "title": "Duct Tape, Double Barrels & Bows",
+    "date": "2026-11-23",
+    "summary": "Every weapon gets its own shape, double barrels snap open, a whole scavenger world arrives, and so do the first bows.",
+    "cover": "assets/003/banner.webp"
+  },
+  {
+    "slug": "004-runes-crystals-and-a-lever",
+    "number": "004",
+    "title": "Runes, Crystals & a Lever",
+    "date": "2026-11-23",
+    "summary": "World #5 is fantasy, and a pile of reference pictures teaches the factory lever actions, machine pistols, hunting stocks and more.",
+    "cover": "assets/004/banner.webp"
+  },
+  {
+    "slug": "005-wood-steel-and-history",
+    "number": "005",
+    "title": "Wood, Steel & History",
+    "date": "2026-11-23",
+    "summary": "Three new worlds from the 20th century: World War I, World War II and the Vietnam era.",
+    "cover": "assets/005/banner.webp"
+  },
+  {
+    "slug": "006-every-army-needs-a-look",
+    "number": "006",
+    "title": "Every Army Needs a Look",
+    "date": "2026-11-23",
+    "summary": "Faction families: one lucky number, one whole matching arsenal, with a name, a badge and a favorite set of parts.",
+    "cover": "assets/006/banner.webp"
+  },
+  {
+    "slug": "007-diesel-and-neon",
+    "number": "007",
+    "title": "Diesel & Neon",
+    "date": "2026-11-23",
+    "summary": "Two new worlds: chrome-and-rivets dieselpunk and cable-and-sticker cyberpunk, with searchlights, exhaust stacks and LED ammo counters.",
+    "cover": "assets/007/banner.webp"
+  },
+  {
+    "slug": "008-ready-to-paint",
+    "number": "008",
+    "title": "Ready to Paint",
+    "date": "2026-11-23",
+    "summary": "Every gun now unfolds flat with no overlaps, plus three free texture maps, so artists can paint it like a canvas.",
+    "cover": "assets/008/banner.webp"
+  },
+  {
+    "slug": "009-lights-camera-reload",
+    "number": "009",
+    "title": "Lights, Camera, Reload",
+    "date": "2026-11-23",
+    "summary": "The guns finally move: firing, reloading, pumping and drawing, with built-in sound markers.",
+    "cover": "assets/009/banner.webp"
+  },
+  {
+    "slug": "010-snap-it-on",
+    "number": "010",
+    "title": "Snap It On",
+    "date": "2026-11-24",
+    "summary": "Scopes, silencers, grips, grenade launchers, lights and lasers, as separate pieces that snap onto any gun. Plus a whole kit for every world.",
+    "cover": "assets/010/banner.webp"
+  }
+]

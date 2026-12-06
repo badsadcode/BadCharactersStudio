@@ -1,0 +1,19 @@
+{
+  "name": "badcharacters-studio-web",
+  "private": true,
+  "type": "module",
+  "description": "The web half of BadCharacters Studio: the 3D viewport and a worker running the BadCharacters core. Hosted in WebView2 by the WPF app.",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

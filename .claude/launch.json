@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "viewport", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "web", "exec", "--", "vite", "preview", "web", "--port", "4317", "--strictPort"], "port": 4317 }
+  ]
+}

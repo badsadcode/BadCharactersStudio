@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BadCharacters</title>
+    <meta name="description" content="BadCharacters: procedural low-poly, articulated, skinned, rigged and animated game characters by Bad Ideas Works." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%231b1726'/><rect x='20' y='8' width='24' height='20' rx='4' fill='%23f2b880'/><rect x='25' y='15' width='4' height='4' fill='%231b1726'/><rect x='35' y='15' width='4' height='4' fill='%231b1726'/><rect x='18' y='30' width='28' height='16' rx='3' fill='%237c5cff'/><rect x='21' y='46' width='9' height='12' rx='2' fill='%232e3a59'/><rect x='34' y='46' width='9' height='12' rx='2' fill='%232e3a59'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo">BAD<b>CHARACTERS</b></span>
+          <span class="tag">Bad Ideas Works · people with knees, elbows and no hair</span>
+        </div>
+        <div class="seg mode" id="mode">
+          <button data-mode="characters" class="on" title="Humanoid characters">🧍 Characters</button>
+          <button data-mode="creatures" title="Creatures of the abyss">🦈 Creatures</button>
+          <button data-mode="rig" title="Rig your own GLB model with our skeleton and animations">🦴 Rig my model</button>
+        </div>
+        <div class="actions">
+          <a class="btn" href="./devlog.html" title="The (mostly true) story of how this was built">📓 Devlog</a>
+          <button id="btn-random" class="btn accent" title="Random style, theme and seed (R)">🎲 Surprise me</button>
+          <button id="btn-lineup" class="btn" title="A whole crowd, walking (L)">👥 Lineup</button>
+          <button id="btn-save" class="btn" title="Save the editable recipe (.badchar.json)">💾 Save</button>
+          <label class="btn" title="Load a .badchar.json recipe">📂 Load<input id="file-load" type="file" accept=".json" hidden /></label>
+          <button id="btn-export" class="btn accent" title="Skinned, rigged, animated GLB">📦 Export GLB</button>
+          <button id="btn-solitude" class="btn" title="Solitude CreatureProfile C# snippet for this creature" hidden>🐚 Solitude profile</button>
+        </div>
+      </header>
+
+      <aside class="panel left" id="left">
+        <section>
+          <h2>Presets</h2>
+          <div class="chips" id="presets"></div>
+        </section>
+        <section>
+          <h2>Faction</h2>
+          <div class="row"><label>Faction</label><select id="f-faction"></select></div>
+          <div class="row"><label>Role</label><select id="f-role"></select></div>
+          <div class="btnrow">
+            <button class="btn" id="f-member" title="Another member of this faction (keeps your style and race)">🎲 New member</button>
+            <button class="btn" id="f-squad" title="Six members side by side">👥 Squad</button>
+          </div>
+          <div class="btnrow grid2">
+            <button class="btn" id="f-edit" title="Edit this faction (a built-in opens as your own copy)">✏️ Edit</button>
+            <button class="btn" id="f-new" title="Build a new faction from scratch">➕ New</button>
+            <button class="btn" id="f-export" title="Save this faction as a .badfaction.json file">⬇ Save file</button>
+            <button class="btn" id="f-import" title="Load a .badfaction.json file">⬆ Load file</button>
+            <input type="file" id="f-file" accept=".json,application/json" hidden />
+          </div>
+          <p class="hint" id="f-info">Pick a faction and every member wears only its kit, with its own roles and weapons. Style, race and sliders stay yours.</p>
+        </section>
+        <section>
+          <h2>Style</h2>
+          <div class="chips" id="styles"></div>
+          <p class="hint" id="style-blurb"></p>
+        </section>
+        <section>
+          <h2>Race</h2>
+          <div class="chips" id="races"></div>
+          <p class="hint" id="race-blurb"></p>
+        </section>
+        <section>
+          <h2>Basics</h2>
+          <div class="row"><label>Name</label><input id="in-name" type="text" /></div>
+          <div class="row"><label>Theme</label><select id="in-theme"></select></div>
+          <div class="row"><label>Seed</label><input id="in-seed" type="number" /><button class="mini" id="btn-seed" title="New seed">🎲</button></div>
+        </section>
+        <section>
+          <h2>Body <button class="mini" data-reroll="body" title="Re-roll body only">🎲</button></h2>
+          <div id="body-sliders"></div>
+          <div class="row"><label>Skin</label><div class="swatches" id="skins"></div></div>
+        </section>
+        <section>
+          <details id="proportions" open>
+            <summary><h2>Body shape <button class="mini" id="btn-shape-reset" title="Reset all body shape sliders">↺</button></h2></summary>
+            <div id="shape-sliders"></div>
+          </details>
+        </section>
+        <section>
+          <h2>Face <button class="mini" data-reroll="face" title="Re-roll face only">🎲</button></h2>
+          <div id="face-controls"></div>
+          <canvas id="face-preview" width="128" height="64"></canvas>
+        </section>
+        <section>
+          <h2>Outfit <button class="mini" data-reroll="outfit" title="Re-roll outfit only">🎲</button></h2>
+          <div id="outfit"></div>
+        </section>
+        <section>
+          <h2>My models <span class="tag">.glb</span></h2>
+          <div id="att-list"></div>
+          <div class="btnrow"><button class="btn" id="att-add" title="Add your own model: hair, beard, hat, pouch, coat…">＋ Add a model (.glb)</button></div>
+          <input type="file" id="att-file" accept=".glb,model/gltf-binary" hidden />
+        </section>
+        <section>
+          <h2>Weapon <span class="tag">BadGun</span></h2>
+          <div class="row"><label>Type</label><select id="w-arch"></select></div>
+          <div class="row"><label>Style</label><select id="w-style"></select></div>
+          <div class="row"><label>Seed</label><input id="w-seed" type="number" min="1" /><button class="mini" id="w-btn-seed" title="Another weapon">🎲</button></div>
+          <div class="row"><label>Export</label><input id="w-embed" type="checkbox" /><span class="hint">put the weapon in the GLB (on the right hand)</span></div>
+          <p class="hint" id="w-info">Procedural weapons from <a href="https://badsadcode.github.io/BadGun/" target="_blank" rel="noopener">BadGun</a>. The aim / ready clips are rebuilt so both hands land on this exact weapon. Without "Export", attach your own copy to <code>Socket_RightHand_Weapon</code>.</p>
+        </section>
+        <section>
+          <h2>Export settings</h2>
+          <div class="row"><label>Rest pose</label><select id="in-pose"><option value="T">T-pose</option><option value="A">A-pose</option></select></div>
+          <div class="row"><label>Detail</label><select id="in-detail"><option value="low">Low (8 sides)</option><option value="medium">Medium (12)</option><option value="high">High (20)</option></select></div>
+          <div class="row"><label>Shading</label><select id="in-shading"><option value="smooth">Smooth</option><option value="flat">Flat / faceted</option></select></div>
+          <div class="row"><label>Morphs</label><input id="in-morphs" type="checkbox" /><span class="hint">Fat± / Muscle± blend shapes</span></div>
+          <div class="row"><label>Animations</label><b id="clip-count" class="mono">all</b><span></span></div>
+          <div class="row"><label>Layers</label><input id="in-layers" type="checkbox" /><span class="hint">also export upper-body layers (<code>Upper_*</code>): gestures, carrying and aiming that play over any walk or run</span></div>
+          <p class="hint">Tick clips in the Animations panel on the right (☑ next to each clip, or "this tab" for a whole category). Every ticked clip goes into the one .glb: in Blender each becomes an Action, in Godot an animation in the AnimationPlayer.</p>
+          <div class="row"><label>Clothes</label><input id="in-split" type="checkbox" /><span class="hint">separate meshes per clothing slot (Body, Top, Head, Feet…), body kept whole underneath, so a game can hide or swap them</span></div>
+          <div class="row"><label>LODs</label><input id="in-lods" type="checkbox" /><span class="hint">add lower-detail meshes for distance: <code>_LOD1</code> (about half) and <code>_LOD2</code> (very low, small details dropped); the viewer shows LOD0</span></div>
+          <div class="row"><label>Props</label><input id="in-props" type="checkbox" /><span class="hint">export staff / bow / crossbow meshes (the viewer always previews them; animations never need them)</span></div>
+        </section>
+      </aside>
+
+      <aside class="panel left" id="left-creatures" hidden>
+        <section>
+          <h2>Species</h2>
+          <div class="chips" id="species"></div>
+          <p class="hint" id="species-blurb"></p>
+        </section>
+        <section>
+          <h2>Basics</h2>
+          <div class="row"><label>Name</label><input id="c-name" type="text" /></div>
+          <div class="row"><label>Seed</label><input id="c-seed" type="number" /><button class="mini" id="c-btn-seed" title="New seed">🎲</button></div>
+          <div id="c-sliders"></div>
+          <div class="row"><label>Scars</label><input id="c-scars" type="checkbox" /></div>
+        </section>
+        <section>
+          <h2>Colours</h2>
+          <div id="c-colors"></div>
+        </section>
+        <section>
+          <h2>Export settings</h2>
+          <div class="row"><label>Detail</label><select id="c-detail"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+          <div class="row"><label>Shading</label><select id="c-shading"><option value="flat">Flat / faceted</option><option value="smooth">Smooth</option></select></div>
+          <p class="hint">Front is +Z, identity bone rests. "Solitude profile" writes a ready-to-paste <code>CreatureProfile</code> for Solitude's Swimmer.</p>
+        </section>
+      </aside>
+
+      <aside class="panel left" id="left-rig" hidden>
+        <section>
+          <h2>Your model</h2>
+          <label class="drop" id="rig-drop">
+            <input id="rig-file" type="file" accept=".glb,model/gltf-binary" hidden />
+            <b>📂 Choose a .glb</b><span>or drop it on the viewport</span>
+          </label>
+          <p class="hint" id="rig-info">A humanoid standing in a T- or A-pose, arms away from the body. One self-contained <code>.glb</code>; your materials and textures are kept exactly as they are.</p>
+          <div class="row"><label>Height</label><input id="rig-height" type="number" min="0.1" max="20" step="0.01" /><output>m</output></div>
+          <div class="row"><label>Facing</label><select id="rig-yaw"><option value="0">Already faces front (+Z)</option><option value="180">Faces away (turn 180°)</option><option value="90">Faces right (turn 90°)</option><option value="270">Faces left (turn 270°)</option></select></div>
+        </section>
+        <section>
+          <h2>Markers</h2>
+          <p class="hint">Drag the balls onto the joints: <span style="color:#ffe14a">●</span> centre, <span style="color:#ff5c8a">●</span> left side, <span style="color:#5cd6ff">●</span> right side. The model's left is on <em>your</em> right when it faces you.</p>
+          <div class="row"><label>Mirror</label><input id="rig-mirror" type="checkbox" checked /><span class="hint" style="margin:0">move both sides together</span></div>
+          <div class="btnrow">
+            <button class="btn" id="rig-auto" title="Guess the marker positions again">🎯 Auto-place</button>
+            <button class="btn accent" id="rig-go" title="Skin the model and play an animation">▶ Rig &amp; preview</button>
+          </div>
+          <p class="hint" id="rig-hover">&nbsp;</p>
+        </section>
+        <section>
+          <h2>What you get</h2>
+          <p class="hint">Your mesh, materials and textures, plus our 25-bone humanoid skeleton (Unity <code>HumanBodyBones</code> names), automatic skin weights, sockets and every animation. Export with <b>📦 Export GLB</b>. Tricky spots (long coats, capes, tails, very loose clothing) may need touch-ups in Blender.</p>
+        </section>
+      </aside>
+
+      <main class="viewport" id="viewport">
+        <canvas id="canvas"></canvas>
+        <div class="hud top">
+          <button class="seg anim-toggle" id="anim-toggle" title="Show / hide the animations panel">🎬 Animations</button>
+          <div class="seg" id="toggles">
+            <button data-t="skeleton" title="Show bones">🦴 Bones</button>
+            <button data-t="wire" title="Wireframe">🕸 Wire</button>
+            <button data-t="sockets" title="Attachment sockets">📌 Sockets</button>
+            <button data-t="turn" title="Turntable">🔄 Spin</button>
+          </div>
+        </div>
+        <div class="hud morphs" id="morphs"></div>
+        <div class="hud bottom" id="stats"></div>
+        <div class="toast" id="toast"></div>
+      </main>
+
+      <aside class="panel right" id="right">
+        <div class="anim" id="clips">
+          <div class="animhead"><h2>Animations</h2><button class="mini" id="anim-close" title="Hide this panel (🎬 Animations in the viewport brings it back)">✕</button></div>
+          <div class="fixbar" title="Automatic fixes applied to the animations (preview and export). Untick one to get the animations exactly as they were without it.">
+            <span class="fb-title">Fixes</span>
+            <label title="Feet stay exactly where they stand in idles, gestures, aiming and tools (no sliding). Untick for the animations as they were before."><input id="in-plant" type="checkbox" checked /> 🦶 Plant feet</label>
+            <label title="Hips and torso turn toward the hands when chopping, digging, sawing, fighting (hands and feet stay where they were). Untick for the animations as they were before."><input id="in-twist" type="checkbox" checked /> 🌀 Body twist</label>
+            <label title="Tool and fighting animations keep the arms out of the body as it really is (wide chests, bellies, boxy styles, armour): elbows bend away from it, hands that would land inside it come out to its surface. Untick for the animations as they were before."><input id="in-room" type="checkbox" checked /> 💪 Arm room</label>
+          </div>
+          <input id="clip-search" type="search" placeholder="🔍 find a clip…" />
+          <div class="cats" id="clip-cats"></div>
+          <div class="layerbar" id="layer-bar" hidden><span class="lb-hint">🧍 These move only the <b>upper body</b> (a game blends them over any walk or run). Click one below, then pick what the legs do:</span><span class="lb-legs" id="layer-legs"></span></div>
+          <div class="chips2" id="clip-list2"></div>
+          <div class="exp" id="clip-exp"></div>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

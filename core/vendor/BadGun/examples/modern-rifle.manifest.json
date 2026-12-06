@@ -1,0 +1,560 @@
+{
+  "generator": "BadGun",
+  "version": "0.1.0",
+  "name": "BadGun_rifle_modern_2",
+  "recipe": {
+    "archetype": "rifle",
+    "style": "modern",
+    "seed": 2
+  },
+  "resolved": {
+    "params": {
+      "length": 0.741,
+      "bulk": 0.344,
+      "ornament": 0.121,
+      "detail": 0.546,
+      "smoothness": 0.755,
+      "wear": 0.337
+    },
+    "parts": {
+      "config": "standard",
+      "receiver": "angular",
+      "barrel": "plain",
+      "handguard": "bare",
+      "muzzle": "flash",
+      "stock": "sporter",
+      "grip": "integral",
+      "magazine": "straight",
+      "underbarrel": "none",
+      "side": "none",
+      "sight": "scope"
+    },
+    "palette": "Desert"
+  },
+  "conventions": {
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z (muzzle direction)",
+    "left": "+X (the ejection port is on the right, -X)",
+    "origin": "Trigger hand on the pistol grip (SOCKET_Hand_Grip)",
+    "uv": "Two UV sets. Tiling: a physical unwrap, 1 UV unit = 0.25 m, for tiling textures and trim sheets (islands may overlap). Atlas: every surface packed once into the 0..1 square with uniform texel density and no overlaps, for hand painting, baking and unique texture sets. See \"uv\" for which set is which.",
+    "materials": "One shared material per semantic slot (MAT_<Slot>); names are stable across regenerations",
+    "sockets": "Empty nodes named SOCKET_*; their +Z axis is the socket forward direction"
+  },
+  "materials": [
+    {
+      "name": "MAT_Body",
+      "slot": "Body",
+      "def": {
+        "label": "cerakote FDE",
+        "color": "#8b7758",
+        "metallic": 0.35,
+        "roughness": 0.5955377636076301
+      }
+    },
+    {
+      "name": "MAT_Barrel",
+      "slot": "Barrel",
+      "def": {
+        "label": "phosphate steel",
+        "color": "#202122",
+        "metallic": 0.9,
+        "roughness": 0.44274091874829025
+      }
+    },
+    {
+      "name": "MAT_Grip",
+      "slot": "Grip",
+      "def": {
+        "label": "polymer, black",
+        "color": "#222120",
+        "metallic": 0,
+        "roughness": 0.8022629066526191
+      }
+    },
+    {
+      "name": "MAT_Stock",
+      "slot": "Stock",
+      "def": {
+        "label": "polymer, FDE",
+        "color": "#7e6b4f",
+        "metallic": 0,
+        "roughness": 0.712382409676537
+      }
+    },
+    {
+      "name": "MAT_Magazine",
+      "slot": "Magazine",
+      "def": {
+        "label": "polymer, FDE",
+        "color": "#817151",
+        "metallic": 0,
+        "roughness": 0.6944063102813205
+      }
+    },
+    {
+      "name": "MAT_Sight",
+      "slot": "Sight",
+      "def": {
+        "label": "optic housing",
+        "color": "#222324",
+        "metallic": 0.7,
+        "roughness": 0.46071701814350674
+      }
+    },
+    {
+      "name": "MAT_Trim",
+      "slot": "Trim",
+      "def": {
+        "label": "machined accent",
+        "color": "#3d4043",
+        "metallic": 0.9,
+        "roughness": 0.3708365211674245
+      }
+    },
+    {
+      "name": "MAT_Detail",
+      "slot": "Detail",
+      "def": {
+        "label": "steel hardware",
+        "color": "#171718",
+        "metallic": 0.95,
+        "roughness": 0.4157767696554656
+      }
+    },
+    {
+      "name": "MAT_Glass",
+      "slot": "Glass",
+      "def": {
+        "label": "coated lens",
+        "color": "#3b5b6a",
+        "metallic": 0,
+        "roughness": 0.07403381968180474,
+        "opacity": 0.45
+      }
+    }
+  ],
+  "components": [
+    {
+      "name": "Receiver",
+      "kind": "receiver",
+      "variant": "angular",
+      "parent": null,
+      "pivot": [
+        0,
+        0.0545,
+        0.0663
+      ],
+      "materials": [
+        "MAT_Body",
+        "MAT_Detail"
+      ],
+      "triangles": 4168
+    },
+    {
+      "name": "ChargingHandle",
+      "kind": "charging_handle",
+      "variant": "T-handle",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0731,
+        -0.0537
+      ],
+      "motion": {
+        "type": "translate",
+        "axis": [
+          0,
+          0,
+          -1
+        ],
+        "range": [
+          0,
+          0.07
+        ],
+        "purpose": "charge"
+      },
+      "materials": [
+        "MAT_Detail"
+      ],
+      "triangles": 120
+    },
+    {
+      "name": "Trigger",
+      "kind": "trigger",
+      "variant": "blade",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0276,
+        0.0537
+      ],
+      "motion": {
+        "type": "rotate",
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "range": [
+          0,
+          0.3
+        ],
+        "purpose": "fire"
+      },
+      "materials": [
+        "MAT_Detail"
+      ],
+      "triangles": 44
+    },
+    {
+      "name": "Barrel",
+      "kind": "barrel",
+      "variant": "plain",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0545,
+        0.2317
+      ],
+      "materials": [
+        "MAT_Barrel",
+        "MAT_Detail"
+      ],
+      "triangles": 164
+    },
+    {
+      "name": "Muzzle",
+      "kind": "muzzle",
+      "variant": "flash",
+      "parent": "Barrel",
+      "pivot": [
+        0,
+        0.0545,
+        0.7533
+      ],
+      "materials": [
+        "MAT_Barrel"
+      ],
+      "triangles": 450
+    },
+    {
+      "name": "Stock",
+      "kind": "stock",
+      "variant": "sporter",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0545,
+        -0.0537
+      ],
+      "materials": [
+        "MAT_Stock",
+        "MAT_Grip",
+        "MAT_Detail"
+      ],
+      "triangles": 386
+    },
+    {
+      "name": "Magazine",
+      "kind": "magazine",
+      "variant": "straight",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0236,
+        0.1171
+      ],
+      "motion": {
+        "type": "translate",
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "range": [
+          0,
+          0.25
+        ],
+        "purpose": "reload"
+      },
+      "materials": [
+        "MAT_Magazine",
+        "MAT_Detail"
+      ],
+      "triangles": 372
+    },
+    {
+      "name": "Optic",
+      "kind": "optic",
+      "variant": "scope",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0866,
+        0.1143
+      ],
+      "materials": [
+        "MAT_Sight",
+        "MAT_Glass",
+        "MAT_Trim",
+        "MAT_Detail"
+      ],
+      "triangles": 1652
+    }
+  ],
+  "sockets": [
+    {
+      "name": "SOCKET_Muzzle",
+      "parent": "Muzzle",
+      "position": [
+        0,
+        0.0545,
+        0.8063
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Muzzle tip: projectiles, flashes, tracers."
+    },
+    {
+      "name": "SOCKET_Shoulder",
+      "parent": "Stock",
+      "position": [
+        0,
+        -0.0155,
+        -0.3605
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ],
+      "description": "Butt of the stock, where it meets the shoulder."
+    },
+    {
+      "name": "SOCKET_Optic",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.0866,
+        0.1143
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Optic mount point on top of the weapon."
+    },
+    {
+      "name": "SOCKET_ADS",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.1166,
+        -0.1232
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Eye position when aiming down sights (place the camera here)."
+    },
+    {
+      "name": "SOCKET_Hand_Grip",
+      "parent": "Grip",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Trigger hand on the pistol grip."
+    },
+    {
+      "name": "SOCKET_Hand_Support",
+      "parent": "Handguard",
+      "position": [
+        0,
+        0.0179,
+        0.4146
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Support hand under the handguard."
+    },
+    {
+      "name": "SOCKET_Underbarrel",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.0299,
+        0.3998
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Underbarrel attachment mount (grip, launcher). Attachments hang down from here."
+    },
+    {
+      "name": "SOCKET_Side",
+      "parent": "Receiver",
+      "position": [
+        -0.0247,
+        0.0545,
+        0.4928
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Right-side rail mount (light, laser). Side attachments are built already turned to this side."
+    },
+    {
+      "name": "SOCKET_Barrel_End",
+      "parent": "Barrel",
+      "position": [
+        0,
+        0.0545,
+        0.7533
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Bare barrel tip: muzzle devices screw on here."
+    },
+    {
+      "name": "SOCKET_Magazine",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.0236,
+        0.1171
+      ],
+      "forward": [
+        0,
+        -1,
+        0
+      ],
+      "description": "Magazine well: magazine attaches here, pointing down."
+    },
+    {
+      "name": "SOCKET_Eject",
+      "parent": "Receiver",
+      "position": [
+        -0.0284,
+        0.0585,
+        0.1143
+      ],
+      "forward": [
+        -1,
+        0.3,
+        -0.2
+      ],
+      "description": "Ejection port on the right side: shell casings / heat vents."
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.0419,
+      -0.1211,
+      -0.3605
+    ],
+    "max": [
+      0.026,
+      0.1466,
+      0.8063
+    ],
+    "size": [
+      0.0679,
+      0.2677,
+      1.1668
+    ]
+  },
+  "collision": {
+    "type": "box",
+    "center": [
+      -0.0079,
+      0.0128,
+      0.2229
+    ],
+    "size": [
+      0.0679,
+      0.2677,
+      1.1668
+    ]
+  },
+  "uv": {
+    "tiling": "TEXCOORD_0",
+    "atlas": "TEXCOORD_1",
+    "charts": 2359,
+    "coverage": 0.636,
+    "texelsPerMeter": {
+      "1024": 1056,
+      "2048": 2112
+    },
+    "padding": 4
+  },
+  "animations": [
+    {
+      "name": "Fire",
+      "description": "Pull the trigger and fire one shot.",
+      "duration": 0.32,
+      "events": {
+        "shot": 0.06
+      },
+      "parts": [
+        "Trigger"
+      ]
+    },
+    {
+      "name": "Reload",
+      "description": "Swap the magazine, then chamber a round.",
+      "duration": 1.82,
+      "events": {
+        "magOut": 0.45,
+        "magIn": 1.3,
+        "chambered": 1.67
+      },
+      "parts": [
+        "Magazine",
+        "ChargingHandle"
+      ]
+    },
+    {
+      "name": "Cycle",
+      "description": "Pull and release the charging handle.",
+      "duration": 0.38,
+      "events": {
+        "back": 0.2,
+        "release": 0.28
+      },
+      "parts": [
+        "ChargingHandle"
+      ]
+    }
+  ],
+  "stats": {
+    "triangles": 7356,
+    "vertices": 12074,
+    "meshes": 8,
+    "primitives": 16,
+    "materials": 9
+  }
+}

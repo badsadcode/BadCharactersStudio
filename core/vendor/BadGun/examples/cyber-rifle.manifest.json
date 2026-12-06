@@ -1,0 +1,609 @@
+{
+  "generator": "BadGun",
+  "version": "0.1.0",
+  "name": "BadGun_rifle_cyber_4",
+  "recipe": {
+    "archetype": "rifle",
+    "style": "cyber",
+    "seed": 4,
+    "parts": {
+      "receiver": "chassis",
+      "muzzle": "smart",
+      "magazine": "smartmag",
+      "config": "standard"
+    },
+    "optic": "smart"
+  },
+  "resolved": {
+    "params": {
+      "length": 0.428,
+      "bulk": 0.471,
+      "ornament": 0.538,
+      "detail": 0.541,
+      "smoothness": 0.832,
+      "wear": 0.293
+    },
+    "parts": {
+      "config": "standard",
+      "receiver": "chassis",
+      "barrel": "bull",
+      "handguard": "quad",
+      "muzzle": "smart",
+      "stock": "frame",
+      "grip": "neon",
+      "magazine": "smartmag",
+      "underbarrel": "none",
+      "side": "none",
+      "sight": "smart"
+    },
+    "palette": "Corpo White"
+  },
+  "conventions": {
+    "units": "meters",
+    "up": "+Y",
+    "forward": "+Z (muzzle direction)",
+    "left": "+X (the ejection port is on the right, -X)",
+    "origin": "Trigger hand on the pistol grip (SOCKET_Hand_Grip)",
+    "uv": "Two UV sets. Tiling: a physical unwrap, 1 UV unit = 0.25 m, for tiling textures and trim sheets (islands may overlap). Atlas: every surface packed once into the 0..1 square with uniform texel density and no overlaps, for hand painting, baking and unique texture sets. See \"uv\" for which set is which.",
+    "materials": "One shared material per semantic slot (MAT_<Slot>); names are stable across regenerations",
+    "sockets": "Empty nodes named SOCKET_*; their +Z axis is the socket forward direction"
+  },
+  "materials": [
+    {
+      "name": "MAT_Body",
+      "slot": "Body",
+      "def": {
+        "label": "white ceramic",
+        "color": "#dfe1e4",
+        "metallic": 0.1,
+        "roughness": 0.3158581059047719
+      }
+    },
+    {
+      "name": "MAT_Barrel",
+      "slot": "Barrel",
+      "def": {
+        "label": "gunmetal",
+        "color": "#2e3138",
+        "metallic": 0.9,
+        "roughness": 0.36146756551112047
+      }
+    },
+    {
+      "name": "MAT_Grip",
+      "slot": "Grip",
+      "def": {
+        "label": "rubberized grip",
+        "color": "#2a2b31",
+        "metallic": 0,
+        "roughness": 0.7719527019682573
+      }
+    },
+    {
+      "name": "MAT_Stock",
+      "slot": "Stock",
+      "def": {
+        "label": "white ceramic",
+        "color": "#d6d8dc",
+        "metallic": 0.1,
+        "roughness": 0.3432237816685811
+      }
+    },
+    {
+      "name": "MAT_Magazine",
+      "slot": "Magazine",
+      "def": {
+        "label": "grey polymer",
+        "color": "#8a8e96",
+        "metallic": 0.2,
+        "roughness": 0.407077025117469
+      }
+    },
+    {
+      "name": "MAT_Sight",
+      "slot": "Sight",
+      "def": {
+        "label": "sensor housing",
+        "color": "#2a2b31",
+        "metallic": 0.6,
+        "roughness": 0.36146756551112047
+      }
+    },
+    {
+      "name": "MAT_Trim",
+      "slot": "Trim",
+      "def": {
+        "label": "satin silver",
+        "color": "#a8adb6",
+        "metallic": 1,
+        "roughness": 0.2884924301409628
+      }
+    },
+    {
+      "name": "MAT_Accent",
+      "slot": "Accent",
+      "def": {
+        "label": "corporate red",
+        "color": "#db353f",
+        "metallic": 0.1,
+        "roughness": 0.407077025117469
+      }
+    },
+    {
+      "name": "MAT_Detail",
+      "slot": "Detail",
+      "def": {
+        "label": "dark alloy",
+        "color": "#191a1e",
+        "metallic": 0.85,
+        "roughness": 0.407077025117469
+      }
+    },
+    {
+      "name": "MAT_Glass",
+      "slot": "Glass",
+      "def": {
+        "label": "cyan glass",
+        "color": "#7feffd",
+        "metallic": 0,
+        "roughness": 0.04151364792889217,
+        "opacity": 0.35
+      }
+    },
+    {
+      "name": "MAT_Emissive",
+      "slot": "Emissive",
+      "def": {
+        "label": "ice white",
+        "color": "#122129",
+        "metallic": 0,
+        "roughness": 0.4131716211809544,
+        "emissive": "#d1f7ff",
+        "emissiveStrength": 2.3473135152761824
+      }
+    }
+  ],
+  "components": [
+    {
+      "name": "Receiver",
+      "kind": "receiver",
+      "variant": "chassis",
+      "parent": null,
+      "pivot": [
+        0,
+        0.0625,
+        0.056
+      ],
+      "materials": [
+        "MAT_Detail",
+        "MAT_Body",
+        "MAT_Emissive"
+      ],
+      "triangles": 3072
+    },
+    {
+      "name": "Trigger",
+      "kind": "trigger",
+      "variant": "blade",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0274,
+        0.0543
+      ],
+      "motion": {
+        "type": "rotate",
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "range": [
+          0,
+          0.3
+        ],
+        "purpose": "fire"
+      },
+      "materials": [
+        "MAT_Detail"
+      ],
+      "triangles": 44
+    },
+    {
+      "name": "Barrel",
+      "kind": "barrel",
+      "variant": "bull",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0625,
+        0.2321
+      ],
+      "materials": [
+        "MAT_Barrel"
+      ],
+      "triangles": 104
+    },
+    {
+      "name": "Handguard",
+      "kind": "handguard",
+      "variant": "quad",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0625,
+        0.2521
+      ],
+      "materials": [
+        "MAT_Body",
+        "MAT_Detail"
+      ],
+      "triangles": 616
+    },
+    {
+      "name": "Muzzle",
+      "kind": "muzzle",
+      "variant": "smart",
+      "parent": "Barrel",
+      "pivot": [
+        0,
+        0.0625,
+        0.569
+      ],
+      "materials": [
+        "MAT_Barrel",
+        "MAT_Emissive",
+        "MAT_Detail"
+      ],
+      "triangles": 144
+    },
+    {
+      "name": "Stock",
+      "kind": "stock",
+      "variant": "frame",
+      "parent": "Receiver",
+      "pivot": [
+        0.0249,
+        0.0625,
+        -0.064
+      ],
+      "motion": {
+        "type": "rotate",
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "range": [
+          0,
+          3.141592653589793
+        ],
+        "purpose": "fold"
+      },
+      "materials": [
+        "MAT_Stock",
+        "MAT_Grip"
+      ],
+      "triangles": 124
+    },
+    {
+      "name": "Grip",
+      "kind": "grip",
+      "variant": "neon",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0274,
+        0.0283
+      ],
+      "materials": [
+        "MAT_Grip",
+        "MAT_Emissive",
+        "MAT_Accent"
+      ],
+      "triangles": 76
+    },
+    {
+      "name": "Magazine",
+      "kind": "magazine",
+      "variant": "smart",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.0234,
+        0.1182
+      ],
+      "motion": {
+        "type": "translate",
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "range": [
+          0,
+          0.25
+        ],
+        "purpose": "reload"
+      },
+      "materials": [
+        "MAT_Magazine",
+        "MAT_Glass",
+        "MAT_Trim",
+        "MAT_Emissive",
+        "MAT_Detail"
+      ],
+      "triangles": 200
+    },
+    {
+      "name": "Optic",
+      "kind": "optic",
+      "variant": "smart",
+      "parent": "Receiver",
+      "pivot": [
+        0,
+        0.103,
+        0.1099
+      ],
+      "materials": [
+        "MAT_Detail",
+        "MAT_Sight",
+        "MAT_Glass",
+        "MAT_Emissive",
+        "MAT_Accent"
+      ],
+      "triangles": 408
+    }
+  ],
+  "sockets": [
+    {
+      "name": "SOCKET_Muzzle",
+      "parent": "Muzzle",
+      "position": [
+        0,
+        0.0625,
+        0.629
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Muzzle tip: projectiles, flashes, tracers."
+    },
+    {
+      "name": "SOCKET_Shoulder",
+      "parent": "Stock",
+      "position": [
+        0,
+        0.0169,
+        -0.3044
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ],
+      "description": "Butt of the stock, where it meets the shoulder."
+    },
+    {
+      "name": "SOCKET_Optic",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.103,
+        0.1099
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Optic mount point on top of the weapon."
+    },
+    {
+      "name": "SOCKET_ADS",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.129,
+        0.0059
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Eye position when aiming down sights (place the camera here)."
+    },
+    {
+      "name": "SOCKET_Hand_Grip",
+      "parent": "Grip",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Trigger hand on the pistol grip."
+    },
+    {
+      "name": "SOCKET_Hand_Support",
+      "parent": "Handguard",
+      "position": [
+        0,
+        0.0254,
+        0.3413
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Support hand under the handguard."
+    },
+    {
+      "name": "SOCKET_Underbarrel",
+      "parent": "Handguard",
+      "position": [
+        0,
+        0.0374,
+        0.3332
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Underbarrel attachment mount (grip, launcher). Attachments hang down from here."
+    },
+    {
+      "name": "SOCKET_Side",
+      "parent": "Handguard",
+      "position": [
+        -0.0251,
+        0.0625,
+        0.3593
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Right-side rail mount (light, laser). Side attachments are built already turned to this side."
+    },
+    {
+      "name": "SOCKET_Barrel_End",
+      "parent": "Barrel",
+      "position": [
+        0,
+        0.0625,
+        0.569
+      ],
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "description": "Bare barrel tip: muzzle devices screw on here."
+    },
+    {
+      "name": "SOCKET_Magazine",
+      "parent": "Receiver",
+      "position": [
+        0,
+        0.0234,
+        0.1182
+      ],
+      "forward": [
+        0,
+        -1,
+        0
+      ],
+      "description": "Magazine well: magazine attaches here, pointing down."
+    },
+    {
+      "name": "SOCKET_Eject",
+      "parent": "Receiver",
+      "position": [
+        -0.0289,
+        0.0665,
+        0.1099
+      ],
+      "forward": [
+        -1,
+        0.3,
+        -0.2
+      ],
+      "description": "Ejection port on the right side: shell casings / heat vents."
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.0311,
+      -0.1471,
+      -0.3044
+    ],
+    "max": [
+      0.0287,
+      0.141,
+      0.629
+    ],
+    "size": [
+      0.0598,
+      0.2882,
+      0.9334
+    ]
+  },
+  "collision": {
+    "type": "box",
+    "center": [
+      -0.0012,
+      -0.003,
+      0.1623
+    ],
+    "size": [
+      0.0598,
+      0.2882,
+      0.9334
+    ]
+  },
+  "uv": {
+    "tiling": "TEXCOORD_0",
+    "atlas": "TEXCOORD_1",
+    "charts": 1973,
+    "coverage": 0.61,
+    "texelsPerMeter": {
+      "1024": 1052,
+      "2048": 2103
+    },
+    "padding": 4
+  },
+  "animations": [
+    {
+      "name": "Fire",
+      "description": "Pull the trigger and fire one shot.",
+      "duration": 0.32,
+      "events": {
+        "shot": 0.06
+      },
+      "parts": [
+        "Trigger"
+      ]
+    },
+    {
+      "name": "Reload",
+      "description": "Swap the magazine, then chamber a round.",
+      "duration": 1.45,
+      "events": {
+        "magOut": 0.45,
+        "magIn": 1.3
+      },
+      "parts": [
+        "Magazine"
+      ]
+    },
+    {
+      "name": "StockFold",
+      "description": "Fold the stock.",
+      "duration": 0.7,
+      "events": {
+        "folded": 0.6
+      },
+      "parts": [
+        "Stock"
+      ]
+    }
+  ],
+  "stats": {
+    "triangles": 4788,
+    "vertices": 8734,
+    "meshes": 9,
+    "primitives": 25,
+    "materials": 11
+  }
+}

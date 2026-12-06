@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>BadCharacters.Studio</RootNamespace>
+    <AssemblyName>BadCharactersStudio</AssemblyName>
+    <Version>0.1.0</Version>
+    <Product>BadCharacters Studio</Product>
+    <Company>Bad Ideas Works</Company>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
+  </ItemGroup>
+
+  <!--
+    The web half (viewport + generator worker) is built by Vite from ../../web, which imports the
+    BadCharacters core from ../../core (the Studio's own copy). It is rebuilt only when its sources change,
+    then copied next to the exe as web/.
+  -->
+  <PropertyGroup>
+    <WebDir>$(MSBuildThisFileDirectory)..\..\web\</WebDir>
+    <CoreDir>$(MSBuildThisFileDirectory)..\..\core\</CoreDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <WebSources Include="$(WebDir)src\**\*.ts;$(WebDir)index.html;$(WebDir)vite.config.ts;$(CoreDir)src\**\*.ts;$(CoreDir)vendor\BadGun\src\**\*.ts" />
+  </ItemGroup>
+  <Target Name="NpmInstallWeb" BeforeTargets="BuildWeb" Condition="!Exists('$(WebDir)node_modules')">
+    <Exec Command="npm install" WorkingDirectory="$(WebDir)" />
+  </Target>
+  <Target Name="BuildWeb" BeforeTargets="BeforeBuild" Inputs="@(WebSources)" Outputs="$(WebDir)dist\index.html">
+    <Exec Command="npm run build" WorkingDirectory="$(WebDir)" />
+  </Target>
+  <Target Name="CopyWeb" AfterTargets="Build">
+    <ItemGroup>
+      <WebDist Include="$(WebDir)dist\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WebDist)" DestinationFiles="@(WebDist->'$(OutDir)web\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>
