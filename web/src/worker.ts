@@ -16,6 +16,7 @@ import { PRESETS } from '../../core/src/core/presets';
 import { CLIP_CATEGORIES } from '../../core/src/core/categories';
 import { PATTERNS } from '../../core/src/core/patterns';
 import { FIT_KEYS } from '../../core/src/core/fit';
+import { CUT_KEYS } from '../../core/src/core/cut';
 import { autoSpread } from '../../core/src/core/spread';
 import type { RecipeOp } from './protocol';
 
@@ -55,6 +56,7 @@ function catalog() {
     headPresets: Object.entries(HEAD_PRESETS).map(([id, p]) => ({ id, label: p.label })),
     clipCategories: CLIP_CATEGORIES.map((c) => ({ id: c.id, label: c.label, icon: c.icon, pattern: c.match.source })),
     fitKeys: FIT_KEYS,
+    cutKeys: CUT_KEYS,
     skinTones: [...SKIN_TONES, ...(THEMES.zombie.skins ?? []).slice(0, 2), '#7ab0d6', '#c98fd6'],
     hairColors: HAIR_COLORS,
     eyes: EYE_STYLES,

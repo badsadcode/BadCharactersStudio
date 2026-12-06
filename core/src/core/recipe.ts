@@ -9,6 +9,7 @@ import { Rng, subSeed } from './rng';
 import { RaceId, RACES, Shape } from './races';
 import type { PatternId } from './patterns';
 import type { GarmentFit } from './fit';
+import type { GarmentCut } from './cut';
 
 // ─────────────────────────────────────────────────────────────── styles ──
 export type StyleId = 'blocky' | 'boxy' | 'chibi' | 'stylized' | 'faceted' | 'realistic' | 'heroic' | 'stocky' | 'voxel' | 'voxelslim' | 'mannequin' | 'figure' | 'brick' | 'brickslim' | 'capsule' | 'segments' | 'puppet' | 'ps1' | 'anatomical' | 'sculpted' | 'voxelart';
@@ -428,6 +429,8 @@ export interface Garment {
   torn?: boolean;
   /** nudge / resize / turn it to fit this body (see fit.ts); unset = as generated */
   fit?: GarmentFit;
+  /** re-cut sleeves / length / looseness (see cut.ts); unset = as generated */
+  cut?: GarmentCut;
 }
 
 // ──────────────────────────────────────────────────────────────── themes ──

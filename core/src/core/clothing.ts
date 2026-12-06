@@ -22,6 +22,7 @@ import { buildMilitary } from './military';
 import { buildExtras } from './extras';
 import { buildPirate } from './pirate';
 import { buildCostume } from './costume';
+import { applyCuts } from './cut';
 
 const X: V3 = [1, 0, 0];
 const Z: V3 = [0, 0, 1];
@@ -550,6 +551,10 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
   buildExtras({ rc, sk, body, out, e });
   buildPirate({ rc, sk, body, out, e });
   buildCostume({ rc, sk, body, out, e });
+
+  // sleeve / length / looseness re-cut (see cut.ts), before torn hems so a re-cut hem can tear too
+  const cutParts = applyCuts(rc, sk, out, e);
+  if (cutParts !== out) out.splice(0, out.length, ...cutParts);
 
   // torn garments: rebuild every shell of that slot with jagged hems
   const rag = 0.035 * d.u;

@@ -19,3 +19,7 @@ having upstream, port it over deliberately, as a separate change in that repo.
   head) overflowed the engine's argument limit.
 - **Torso lookup ignores non-finite points** (`src/core/torso.ts`).
 - **Batch CLI test runs on Windows** (`tests/batch.test.ts`): `npx` needs a shell there.
+- **Garment cut** (`src/core/cut.ts`, called from `buildClothing`; `Garment.cut` in `recipe.ts`):
+  Sleeves / Length / Loose as % of the garment as made, unbounded. Re-slices each shell from its
+  own ShellSpec, so it works on every garment (including military, pirate, extras) with no
+  per-garment code. Tests: `tests/cut.test.ts`.

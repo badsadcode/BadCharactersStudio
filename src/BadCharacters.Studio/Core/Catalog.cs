@@ -24,6 +24,10 @@ public sealed class Catalog
     public List<string> Eyes { get; set; } = [];
     public List<string> Mouths { get; set; } = [];
     public List<string> Brows { get; set; } = [];
+    /// <summary>Per-garment re-cut: sleeves, length, looseness (core/src/core/cut.ts).</summary>
+    public List<AdjustKey> CutKeys { get; set; } = [];
+    /// <summary>Per-garment fit: move, resize, turn (core/src/core/fit.ts).</summary>
+    public List<AdjustKey> FitKeys { get; set; } = [];
 
     public static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 }
@@ -63,6 +67,21 @@ public sealed class ShapeSlider
     public string Key { get; set; } = "";
     public string Label { get; set; } = "";
     public string Group { get; set; } = "";
+}
+
+/// <summary>One garment adjustment (a cut or fit key). Min/Max are the suggested range only.</summary>
+public sealed class AdjustKey
+{
+    public string Key { get; set; } = "";
+    public string Label { get; set; } = "";
+    public double Min { get; set; }
+    public double Max { get; set; }
+    public double Step { get; set; } = 1;
+    public double Def { get; set; }
+    public string Unit { get; set; } = "";
+    /// <summary>Slots it applies to; null = every slot.</summary>
+    public List<string>? Slots { get; set; }
+    public string? Tip { get; set; }
 }
 
 public sealed class ClipCategory
