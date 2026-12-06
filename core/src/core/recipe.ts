@@ -239,7 +239,8 @@ export const COVERS_NOSE = new Set(['gasmask', 'respirator', 'shemagh', 'bandana
 export type MaterialKind = 'cloth' | 'leather' | 'metal' | 'plastic' | 'rubber';
 
 /** `pattern`: the fabric the garment comes in when the recipe sets none (chainmail, quilting) */
-export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: MaterialKind; pattern?: PatternId }>> = {
+/** `colors`: what a random outfit dyes it (jeans are denim blue whatever the theme's palette) */
+export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: MaterialKind; pattern?: PatternId; colors?: string[] }>> = {
   // hair and beards are opt-in extras: the base brief is "bald, no facial hair"
   hair: {
     none: { label: 'Bald (none)', kind: 'cloth' },
@@ -290,6 +291,9 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     flatcap: { label: 'Flat cap (1890s)', kind: 'cloth' },
     bowler: { label: 'Bowler hat', kind: 'cloth' },
     slouch: { label: 'Slouch hat (wide brim)', kind: 'cloth' },
+    fedora: { label: 'Fedora', kind: 'cloth' },
+    tophat: { label: 'Top hat', kind: 'cloth' },
+    cowboy: { label: 'Cowboy hat', kind: 'leather' },
     kettle: { label: 'Kettle hat', kind: 'metal' },
     nasal: { label: 'Nasal helm', kind: 'metal' },
     bascinet: { label: 'Bascinet + mail aventail', kind: 'metal' },
@@ -330,6 +334,11 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     drysuit: { label: 'Canvas dive suit', kind: 'cloth' },
     wetsuit: { label: 'Wetsuit', kind: 'rubber' },
     gambeson: { label: 'Gambeson (padded)', kind: 'cloth', pattern: 'quilted' },
+    shirt: { label: 'Collared shirt', kind: 'cloth' },
+    polo: { label: 'Polo shirt', kind: 'cloth' },
+    sweater: { label: 'Sweater', kind: 'cloth' },
+    blazer: { label: 'Blazer', kind: 'cloth' },
+    dress: { label: 'Dress', kind: 'cloth' },
   },
   bottom: {
     none: { label: 'None', kind: 'cloth' },
@@ -342,6 +351,8 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     cargo: { label: 'Cargo trousers', kind: 'cloth' },
     drysuit: { label: 'Canvas dive suit legs', kind: 'cloth' },
     wetsuit: { label: 'Wetsuit legs', kind: 'rubber' },
+    jeans: { label: 'Jeans', kind: 'cloth', pattern: 'denim', colors: ['#2f4a6e', '#3b5c8a', '#23324a', '#4d6a8f', '#1f1f24', '#6f86a6'] },
+    longskirt: { label: 'Long skirt', kind: 'cloth' },
   },
   legs: {
     none: { label: 'None', kind: 'cloth' },
@@ -362,6 +373,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     sabatons: { label: 'Armored boots', kind: 'metal' },
     sandals: { label: 'Sandals', kind: 'rubber' },
     turnshoes: { label: 'Turnshoes (medieval)', kind: 'leather' },
+    dressshoes: { label: 'Dress shoes', kind: 'leather' },
   },
   hands: {
     none: { label: 'Bare hands', kind: 'cloth' },
@@ -421,6 +433,8 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     none: { label: 'None', kind: 'cloth' },
     scarf: { label: 'Scarf', kind: 'cloth' },
     furcollar: { label: 'Fur collar', kind: 'cloth' },
+    tie: { label: 'Necktie', kind: 'cloth' },
+    bowtie: { label: 'Bow tie', kind: 'cloth' },
   },
   prop: {
     none: { label: 'Empty hands', kind: 'cloth' },
@@ -670,15 +684,45 @@ export const THEMES: Record<string, Theme> = {
     label: 'Casual',
     genre: 'Modern / life sim',
     slots: {
-      head: { none: 5, cap: 2, beanie: 2 },
-      top: { tee: 4, longsleeve: 2, tank: 1 },
-      bottom: { pants: 4, shorts: 2, skirt: 1 },
+      head: { none: 6, cap: 2, beanie: 2, fedora: 1 },
+      top: { tee: 4, longsleeve: 2, tank: 1, shirt: 2, polo: 2, sweater: 2, dress: 1 },
+      bottom: { pants: 3, jeans: 3, shorts: 2, skirt: 1, longskirt: 1 },
       feet: { sneakers: 4, boots: 1 },
       back: { none: 5, backpack: 1 },
       neck: { none: 6, scarf: 1 },
     },
     palette: ['#c0392b', '#2e86c1', '#f4d03f', '#7d3c98', '#1e8449', '#e67e22', '#ecf0f1', '#34495e', '#d98880', '#5d6d7e'],
     accents: ['#f5f5f5', '#222222', '#d0d3d4'],
+  },
+  office: {
+    label: 'Office & formal',
+    genre: 'Modern / business, evening wear',
+    slots: {
+      head: { none: 8, fedora: 1, tophat: 1 },
+      top: { shirt: 4, blazer: 4, sweater: 1, dress: 2 },
+      bottom: { pants: 4, longskirt: 1, skirt: 1 },
+      feet: { dressshoes: 1 },
+      belt: { belt: 2, none: 1 },
+      neck: { tie: 3, bowtie: 1, none: 2 },
+    },
+    palette: ['#1f2a3a', '#2b2b2b', '#4a4f57', '#3a2f28', '#e8e6e1', '#7a1f2b', '#23395b', '#5b6770'],
+    accents: ['#f2f0ea', '#c9a74a', '#8a1c2b', '#1c2f5a', '#222222'],
+  },
+  western: {
+    label: 'Western',
+    genre: 'Frontier towns, ranch hands, gunslingers',
+    slots: {
+      head: { cowboy: 5, slouch: 1, none: 1 },
+      top: { shirt: 4, longsleeve: 1, duster: 1 },
+      bottom: { jeans: 3, pants: 2 },
+      feet: { tallboots: 3, boots: 2 },
+      hands: { none: 3, gloves: 1 },
+      armor: { none: 3, waistcoat: 1 },
+      belt: { belt: 3, none: 1 },
+      neck: { none: 3, scarf: 1, bowtie: 1 },
+    },
+    palette: ['#8a5a32', '#5b3a24', '#c9b48a', '#6e2a20', '#3a4a5e', '#e2d6bb', '#4a3a2a'],
+    accents: ['#2a1f16', '#c9a74a', '#d8cfb8'],
   },
   peasant: {
     label: 'Villager',
@@ -1053,6 +1097,8 @@ export function randomOutfit(seed: number, theme: string | Theme): Record<SlotId
     let color2 = r.pick(th.accents);
     if (slot === 'hair' || slot === 'beard') color = color2 = new Rng(subSeed(seed, 'hairColor')).pick(HAIR_COLORS);
     if (slot === 'prop') [color, color2] = [r.pick(['#6e4a2a', '#5a3c22', '#7a5532']), r.pick(['#3a2a1a', '#d8cfb8', '#555a60'])];
+    const own = GARMENTS[slot][id]?.colors;
+    if (own) color = r.pick(own);
     if (th.fixed?.[slot]) [color, color2] = th.fixed[slot]!;
     if (GARMENTS[slot][id]?.kind === 'metal' && (theme === 'knight' || theme === 'menatarms')) color = r.pick(th.accents.slice(0, 2));
     if (slot === 'armor' && id === 'hivis') color = r.pick(th.accents);

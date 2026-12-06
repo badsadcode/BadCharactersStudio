@@ -28,6 +28,7 @@ export const PATTERNS = {
   bandage: 'Bandages',
   mail: 'Chainmail',
   quilted: 'Quilted',
+  denim: 'Denim',
 } as const;
 export type PatternId = keyof typeof PATTERNS;
 
@@ -205,6 +206,16 @@ export function paintPattern(id: PatternId, color: string, color2: string, seed 
         const seam = Math.min(a, 16 - a, b, 16 - b);
         if (seam < 1) return (x + y) % 3 === 0 ? mix(base, c2, 0.5) : mix(base, black, 0.35);
         return mix(base, [255, 255, 255], Math.min(0.18, seam * 0.03));
+      });
+      break;
+    }
+    case 'denim': {
+      // diagonal twill: fine 3/1 diagonal lines, faded patches where it rubs
+      const fade = fbm(seed, 3);
+      each((x, y) => {
+        const twill = ((x + y * 2) % 4 + 4) % 4;
+        const c = twill === 0 ? mix(base, [255, 255, 255], 0.18) : twill === 2 ? mix(base, black, 0.12) : base;
+        return mix(c, [220, 225, 235], Math.max(0, fade(x, y) - 0.55) * 0.8);
       });
       break;
     }

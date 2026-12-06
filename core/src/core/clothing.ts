@@ -24,6 +24,7 @@ import { buildPirate } from './pirate';
 import { buildCostume } from './costume';
 import { applyCuts } from './cut';
 import { buildMedieval } from './medieval';
+import { buildCivilian } from './civilian';
 
 const X: V3 = [1, 0, 0];
 const Z: V3 = [0, 0, 1];
@@ -233,6 +234,11 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
   } else if (b === 'suit') {
     pelvis('bottom', 'lowWaist', 0.5, e);
     trouserLegs('bottom', 'ankle', 0.2, e);
+  } else if (b === 'longskirt') {
+    // to the ankles, flaring wide enough to walk in
+    pelvis('bottom', 'lowWaist', 0.2, e);
+    skirt('bottom.skirt', mat('bottom'), d.ankleY * 1.5, 2 * e, 0.09 * d.u);
+    band('bottom.waistband', mat('bottom', true), torso, K(torso, 'lowWaist', 0.1), 0.08, 2.6 * e);
   } else if (b === 'skirt') {
     pelvis('bottom', 'lowWaist', 0.2, e);
     skirt('bottom.skirt', mat('bottom'), d.kneeY + 0.35 * (d.hipY - d.kneeY), 2 * e, 0.05 * d.u);
@@ -274,6 +280,11 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
     tails('top.tail', mat('top'), hemY, (heavy ? 5 : 4) * e, (t === 'duster' ? 0.07 : 0.045) * d.u);
     band('top.collar', mat('top', true), torso, K(torso, 'shoulderTop', 0.2), 0.22, (heavy ? 6 : 5) * e);
     if (t !== 'duster') band('top.belt', mat('top', true), torso, K(torso, 'waist'), 0.07, (heavy ? 6 : 5) * e);
+  } else if (t === 'dress') {
+    // sleeveless bodice and a skirt to just below the knee, a sash at the waist (accent)
+    shirtBody('top', 'hip', -0.15, 'shoulderTop', 0.1, 2.5 * e);
+    skirt('top.skirt', mat('top'), d.kneeY - 0.15 * (d.kneeY - d.ankleY), 2.5 * e, 0.07 * d.u);
+    band('top.sash', mat('top', true), torso, K(torso, 'waist'), 0.06, 3.2 * e);
   } else if (t === 'gambeson') {
     // padded, quilted jacket to mid-thigh (the quilting is its default pattern)
     shirtBody('top', 'hip', -0.4, 'neckBase', -0.15, 5 * e);
@@ -325,6 +336,15 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
       const F = body[`foot.${s}`];
       band(`feet.strap.${s}`, mat('feet'), F, K(F, 'instep'), 0.08, 1.4 * e);
       band(`feet.toe.${s}`, mat('feet'), F, K(F, 'ball'), 0.05, 1.4 * e);
+    }
+  } else if (f === 'dressshoes') {
+    // polished low shoes with a thin sole and a small heel block
+    footwear('feet', 'ankle', -0.3, 2 * e);
+    soles('feet', d.ankleY * 0.16, 2 * e);
+    for (const s of sides) {
+      const F = body[`foot.${s}`];
+      const h = F.rings[0];
+      out.push(box(`feet.heel.${s}`, mat('feet', true), [h.c[0], d.ankleY * 0.16 + 0.012 * d.u, h.c[2] + h.b * 0.2], [h.a + 2 * e, 0.012 * d.u, h.b * 0.6], h.w));
     }
   } else if (f === 'turnshoes') {
     // soft low leather shoes, thin-soled
@@ -577,6 +597,7 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
   buildPirate({ rc, sk, body, out, e });
   buildCostume({ rc, sk, body, out, e });
   buildMedieval({ rc, sk, body, out, e });
+  buildCivilian({ rc, sk, body, out, e });
 
   // sleeve / length / looseness re-cut (see cut.ts), before torn hems so a re-cut hem can tear too
   const cutParts = applyCuts(rc, sk, out, e);

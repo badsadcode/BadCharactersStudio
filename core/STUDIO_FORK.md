@@ -30,3 +30,9 @@ having upstream, port it over deliberately, as a separate change in that repo.
   a default pattern (`GARMENTS[slot][id].pattern`, used when the recipe sets none). New theme
   **Men-at-arms**; Knight and Villager themes draw from the new pieces too (so their random
   characters differ from upstream for the same seed). Tests: `tests/medieval.test.ts`.
+- **Everyday wardrobe** (`src/core/civilian.ts`, plus dress / long skirt / dress shoes in
+  `clothing.ts`): collared shirt, polo, sweater, blazer, dress, jeans (denim pattern, own blue
+  colours), long skirt, dress shoes, fedora, top hat, cowboy hat, necktie, bow tie. New `denim`
+  pattern; a garment can now carry its own random colours (`GARMENTS[slot][id].colors`). New
+  themes **Office & formal** and **Western**; Casual draws from the new pieces too.
+  Tests: `tests/civilian.test.ts`.
