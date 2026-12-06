@@ -115,8 +115,10 @@ function materialsFor(rc: CharacterRecipe): Record<string, MaterialDef> {
     const g = rc.outfit[slot];
     const kind = GARMENTS[slot][g.id]?.kind ?? 'cloth';
     m[slot] = { name: `${cap(slot)}_${g.id}`, color: g.color, ...KIND[kind] };
-    if (g.pattern && g.pattern !== 'solid') {
-      m[slot] = { ...m[slot], name: `${m[slot].name}_${g.pattern}`, color: '#ffffff', texture: paintPattern(g.pattern, g.color, g.color2, subSeed(rc.seed, `pattern.${slot}`)), pattern: g.pattern };
+    // the recipe's pattern, else the garment's own (chainmail, quilting); 'solid' turns either off
+    const pat = g.pattern ?? GARMENTS[slot][g.id]?.pattern;
+    if (pat && pat !== 'solid') {
+      m[slot] = { ...m[slot], name: `${m[slot].name}_${pat}`, color: '#ffffff', texture: paintPattern(pat, g.color, g.color2, subSeed(rc.seed, `pattern.${slot}`)), pattern: pat };
     }
     const accentKind: MaterialKind = kind === 'metal' ? 'metal' : slot === 'feet' ? 'rubber' : kind;
     m[`${slot}.2`] = { name: `${cap(slot)}_${g.id}_accent`, color: g.color2, ...KIND[accentKind] };
@@ -131,6 +133,8 @@ function materialsFor(rc: CharacterRecipe): Record<string, MaterialDef> {
   m.eyeglow = { name: 'EyeGlow', color: '#3a2a08', metallic: 0, roughness: 0.4, emissive: '#ffb83a' };
   m.snout = { name: 'Snout', color: '#1a1412', metallic: 0, roughness: 0.35 };
   m['prop.metal'] = { name: 'Steel', color: '#c8ccd2', ...KIND.metal };
+  // steel chainmail worn under something else (the surcoat's mail)
+  m['armor.mail'] = { name: 'Chainmail', color: '#ffffff', ...KIND.metal, texture: paintPattern('mail', '#aeb3ba', '#6a6f76'), pattern: 'mail' };
   m['prop.dark'] = { name: 'Dark', color: '#141210', metallic: 0, roughness: 0.4 };
   // the first PlayStation's 15-bit colour: 5 bits per channel
   if (STYLES[rc.style]?.palette15) for (const k of Object.keys(m)) m[k] = { ...m[k], color: to15bit(m[k].color), ...(m[k].emissive ? { emissive: to15bit(m[k].emissive!) } : {}) };

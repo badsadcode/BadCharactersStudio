@@ -23,3 +23,10 @@ having upstream, port it over deliberately, as a separate change in that repo.
   Sleeves / Length / Loose as % of the garment as made, unbounded. Re-slices each shell from its
   own ShellSpec, so it works on every garment (including military, pirate, extras) with no
   per-garment code. Tests: `tests/cut.test.ts`.
+- **Medieval wardrobe** (`src/core/medieval.ts`, plus gambeson / hauberk / surcoat / turnshoes in
+  `clothing.ts`): kettle hat, nasal helm, bascinet + aventail, mail coif, gambeson, mail hauberk,
+  mail + surcoat, brigandine, leather armour, mail chausses, leather bracers, turnshoes, sword belt
+  + scabbard, round and heater shields. New patterns `mail` and `quilted`; a garment can now carry
+  a default pattern (`GARMENTS[slot][id].pattern`, used when the recipe sets none). New theme
+  **Men-at-arms**; Knight and Villager themes draw from the new pieces too (so their random
+  characters differ from upstream for the same seed). Tests: `tests/medieval.test.ts`.

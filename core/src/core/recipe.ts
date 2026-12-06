@@ -238,7 +238,8 @@ export const COVERS_NOSE = new Set(['gasmask', 'respirator', 'shemagh', 'bandana
 
 export type MaterialKind = 'cloth' | 'leather' | 'metal' | 'plastic' | 'rubber';
 
-export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: MaterialKind }>> = {
+/** `pattern`: the fabric the garment comes in when the recipe sets none (chainmail, quilting) */
+export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: MaterialKind; pattern?: PatternId }>> = {
   // hair and beards are opt-in extras: the base brief is "bald, no facial hair"
   hair: {
     none: { label: 'Bald (none)', kind: 'cloth' },
@@ -289,6 +290,10 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     flatcap: { label: 'Flat cap (1890s)', kind: 'cloth' },
     bowler: { label: 'Bowler hat', kind: 'cloth' },
     slouch: { label: 'Slouch hat (wide brim)', kind: 'cloth' },
+    kettle: { label: 'Kettle hat', kind: 'metal' },
+    nasal: { label: 'Nasal helm', kind: 'metal' },
+    bascinet: { label: 'Bascinet + mail aventail', kind: 'metal' },
+    coif: { label: 'Mail coif', kind: 'metal', pattern: 'mail' },
   },
   // (called 'mask', not 'face': 'face' is the face-texture material)
   mask: {
@@ -324,6 +329,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     jacket: { label: 'Leather jacket', kind: 'leather' },
     drysuit: { label: 'Canvas dive suit', kind: 'cloth' },
     wetsuit: { label: 'Wetsuit', kind: 'rubber' },
+    gambeson: { label: 'Gambeson (padded)', kind: 'cloth', pattern: 'quilted' },
   },
   bottom: {
     none: { label: 'None', kind: 'cloth' },
@@ -342,6 +348,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     puttees: { label: 'Puttees', kind: 'cloth' },
     kneepads: { label: 'Knee pads', kind: 'plastic' },
     gaiters: { label: 'Gaiters', kind: 'cloth' },
+    chausses: { label: 'Mail chausses', kind: 'metal', pattern: 'mail' },
   },
   feet: {
     none: { label: 'Barefoot', kind: 'cloth' },
@@ -354,11 +361,13 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     fins: { label: 'Dive fins', kind: 'rubber' },
     sabatons: { label: 'Armored boots', kind: 'metal' },
     sandals: { label: 'Sandals', kind: 'rubber' },
+    turnshoes: { label: 'Turnshoes (medieval)', kind: 'leather' },
   },
   hands: {
     none: { label: 'Bare hands', kind: 'cloth' },
     gloves: { label: 'Gloves', kind: 'leather' },
     gauntlets: { label: 'Gauntlets', kind: 'metal' },
+    bracers: { label: 'Leather bracers', kind: 'leather' },
   },
   armor: {
     none: { label: 'None', kind: 'cloth' },
@@ -377,6 +386,10 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     bcd: { label: 'Scuba BCD vest', kind: 'rubber' },
     hardsuit: { label: 'Deep-sea hard suit', kind: 'plastic' },
     waistcoat: { label: 'Waistcoat', kind: 'cloth' },
+    hauberk: { label: 'Mail hauberk', kind: 'metal', pattern: 'mail' },
+    surcoat: { label: 'Mail + surcoat', kind: 'cloth' },
+    brigandine: { label: 'Brigandine', kind: 'cloth' },
+    leather: { label: 'Leather armour', kind: 'leather' },
   },
   belt: {
     none: { label: 'None', kind: 'leather' },
@@ -384,6 +397,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     sash: { label: 'Sash', kind: 'cloth' },
     utility: { label: 'Utility belt + canteen', kind: 'cloth' },
     weights: { label: 'Dive weight belt', kind: 'rubber' },
+    swordbelt: { label: 'Sword belt + scabbard', kind: 'leather' },
   },
   back: {
     none: { label: 'None', kind: 'cloth' },
@@ -400,6 +414,8 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     airhose: { label: 'Diver air hose', kind: 'rubber' },
     cape: { label: 'Cape', kind: 'cloth' },
     parrot: { label: 'Parrot (on the shoulder)', kind: 'cloth' },
+    roundshield: { label: 'Round shield (on the back)', kind: 'leather' },
+    heater: { label: 'Heater shield (on the back)', kind: 'metal' },
   },
   neck: {
     none: { label: 'None', kind: 'cloth' },
@@ -669,27 +685,44 @@ export const THEMES: Record<string, Theme> = {
     genre: 'Fantasy / RPG townsfolk',
     slots: {
       head: { none: 4, bandana: 1, beanie: 1 },
-      top: { tunic: 4, longsleeve: 2 },
+      top: { tunic: 4, longsleeve: 2, gambeson: 1 },
       prop: { none: 3, bow: 1, crossbow: 1 },
       bottom: { pants: 3, skirt: 1 },
-      feet: { boots: 3, none: 1 },
+      feet: { boots: 2, turnshoes: 2, none: 1 },
       belt: { belt: 3, sash: 1 },
       back: { none: 4, quiver: 1 },
     },
     palette: ['#8b6b4a', '#6e7f4e', '#a3906b', '#7b4b3a', '#5b6a7a', '#b9a37e', '#4f5d3a'],
     accents: ['#4a3423', '#c2a878', '#2f2a24'],
   },
+  menatarms: {
+    label: 'Men-at-arms',
+    genre: 'Medieval foot soldiers, sergeants and guards',
+    slots: {
+      head: { kettle: 3, nasal: 3, coif: 2, bascinet: 2, hood: 1 },
+      top: { gambeson: 4, tunic: 2 },
+      bottom: { pants: 1 },
+      legs: { none: 3, chausses: 1 },
+      feet: { turnshoes: 2, boots: 2 },
+      hands: { bracers: 2, gloves: 2, none: 1 },
+      armor: { hauberk: 3, surcoat: 2, brigandine: 2, leather: 2, none: 1 },
+      belt: { swordbelt: 3, belt: 1 },
+      back: { roundshield: 2, heater: 2, none: 2 },
+    },
+    palette: ['#8d2b2b', '#2b4a8d', '#c9b77a', '#4a5a2f', '#6b3a2a', '#e8e0c8', '#3a3a3a'],
+    accents: ['#b8bcc2', '#9a9fa6', '#5a3a22', '#c9a74a'],
+  },
   knight: {
     label: 'Knight',
     genre: 'Fantasy / medieval combat',
     slots: {
-      head: { greathelm: 2, none: 1 },
-      top: { tunic: 1, longsleeve: 1 },
+      head: { greathelm: 2, bascinet: 1, none: 1 },
+      top: { tunic: 1, longsleeve: 1, gambeson: 1 },
       bottom: { pants: 1 },
       feet: { sabatons: 1 },
       hands: { gauntlets: 1 },
-      armor: { plate: 2, chestplate: 1 },
-      belt: { belt: 1 },
+      armor: { plate: 2, chestplate: 1, surcoat: 1 },
+      belt: { belt: 1, swordbelt: 1 },
     },
     palette: ['#8d2b2b', '#2b4a8d', '#2f6b3a', '#6b4a8d', '#b08a2e'],
     accents: ['#b8bcc2', '#9a9fa6', '#c9a74a'],
@@ -1021,7 +1054,7 @@ export function randomOutfit(seed: number, theme: string | Theme): Record<SlotId
     if (slot === 'hair' || slot === 'beard') color = color2 = new Rng(subSeed(seed, 'hairColor')).pick(HAIR_COLORS);
     if (slot === 'prop') [color, color2] = [r.pick(['#6e4a2a', '#5a3c22', '#7a5532']), r.pick(['#3a2a1a', '#d8cfb8', '#555a60'])];
     if (th.fixed?.[slot]) [color, color2] = th.fixed[slot]!;
-    if (GARMENTS[slot][id]?.kind === 'metal' && theme === 'knight') color = r.pick(th.accents.slice(0, 2));
+    if (GARMENTS[slot][id]?.kind === 'metal' && (theme === 'knight' || theme === 'menatarms')) color = r.pick(th.accents.slice(0, 2));
     if (slot === 'armor' && id === 'hivis') color = r.pick(th.accents);
     if (slot === 'head' && id === 'hardhat') color = r.pick(['#f2c200', '#ffffff', '#ff7a00', '#2e86c1']);
     const pw = th.patterns?.[slot];

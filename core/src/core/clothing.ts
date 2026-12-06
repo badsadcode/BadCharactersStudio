@@ -23,6 +23,7 @@ import { buildExtras } from './extras';
 import { buildPirate } from './pirate';
 import { buildCostume } from './costume';
 import { applyCuts } from './cut';
+import { buildMedieval } from './medieval';
 
 const X: V3 = [1, 0, 0];
 const Z: V3 = [0, 0, 1];
@@ -273,6 +274,12 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
     tails('top.tail', mat('top'), hemY, (heavy ? 5 : 4) * e, (t === 'duster' ? 0.07 : 0.045) * d.u);
     band('top.collar', mat('top', true), torso, K(torso, 'shoulderTop', 0.2), 0.22, (heavy ? 6 : 5) * e);
     if (t !== 'duster') band('top.belt', mat('top', true), torso, K(torso, 'waist'), 0.07, (heavy ? 6 : 5) * e);
+  } else if (t === 'gambeson') {
+    // padded, quilted jacket to mid-thigh (the quilting is its default pattern)
+    shirtBody('top', 'hip', -0.4, 'neckBase', -0.15, 5 * e);
+    sleeves('top', 'wrist', -0.1, 4.5 * e, e);
+    skirt('top.skirt', mat('top'), d.hipY - 0.5 * (d.hipY - d.kneeY), 5 * e, 0.03 * d.u);
+    band('top.collar', mat('top', true), torso, K(torso, 'neckBase', -0.3), 0.15, 6 * e);
   } else if (t === 'coat') {
     shirtBody('top', 'hip', -0.25, 'neckBase', -0.1, 4 * e);
     sleeves('top', 'wrist', -0.1, 4 * e, e * 2);
@@ -319,6 +326,10 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
       band(`feet.strap.${s}`, mat('feet'), F, K(F, 'instep'), 0.08, 1.4 * e);
       band(`feet.toe.${s}`, mat('feet'), F, K(F, 'ball'), 0.05, 1.4 * e);
     }
+  } else if (f === 'turnshoes') {
+    // soft low leather shoes, thin-soled
+    footwear('feet', 'ankle', 0.3, 2 * e);
+    soles('feet', d.ankleY * 0.14, 2 * e);
   } else if (f === 'sabatons') {
     footwear('feet', 'calf', 0.3, 5 * e);
     soles('feet', d.ankleY * 0.3, 5 * e);
@@ -355,6 +366,20 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
         const pw = d.waistHW * 0.18;
         out.push(box(`armor.pouch.${s}`, mat('armor', true), [x, y, z + pw * 0.4], [pw, pw * 1.2, pw * 0.5], W(['Spine', 0.5], ['Chest', 0.5]), 3));
       }
+    }
+  } else if (a === 'hauberk' || a === 'surcoat') {
+    // mail shirt: half sleeves, skirt to above the knee. With a surcoat the mail is the accent
+    // colour and a sleeveless cloth coat hangs over it to below the knee, belted at the waist.
+    const surcoat = a === 'surcoat';
+    // under a surcoat the mail is plain steel ('armor.mail', see character.ts): the accent colour is the girdle's
+    const mail = surcoat ? 'armor.mail' : mat('armor');
+    out.push(shell('armor.body', torso, K(torso, 'hip', -0.3), K(torso, 'neckBase', -0.1), { material: mail, inflate: 6.5 * e, cuffStart: true, cuffEnd: true }));
+    for (const s of sides) out.push(shell(`armor.sleeve.${s}`, body[`arm.${s}`], 0, K(body[`arm.${s}`], 'belowElbow', 0.2), { material: mail, inflate: 6 * e, flare: e, cuffEnd: true }));
+    skirt('armor.skirt', mail, d.kneeY + 0.3 * (d.hipY - d.kneeY), 6.5 * e, 0.015 * d.u);
+    if (surcoat) {
+      out.push(shell('armor.surcoat', torso, K(torso, 'hip', -0.3), K(torso, 'shoulder', 0.4), { material: mat('armor'), inflate: 8.5 * e, cuffStart: true, cuffEnd: true }));
+      skirt('armor.surcoat.skirt', mat('armor'), d.kneeY - 0.15 * (d.kneeY - d.ankleY), 8.5 * e, 0.025 * d.u);
+      band('armor.girdle', mat('armor', true), torso, K(torso, 'waist'), 0.07, 9.5 * e);
     }
   } else if (a === 'chestplate' || a === 'plate') {
     shirtBody('armor', 'lowWaist', -0.1, 'shoulderTop', 0.35, 7 * e, { nBoost: 1.5 });
@@ -551,6 +576,7 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
   buildExtras({ rc, sk, body, out, e });
   buildPirate({ rc, sk, body, out, e });
   buildCostume({ rc, sk, body, out, e });
+  buildMedieval({ rc, sk, body, out, e });
 
   // sleeve / length / looseness re-cut (see cut.ts), before torn hems so a re-cut hem can tear too
   const cutParts = applyCuts(rc, sk, out, e);

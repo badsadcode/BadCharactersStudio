@@ -26,6 +26,8 @@ export const PATTERNS = {
   bloody: 'Bloodstained',
   patched: 'Patched',
   bandage: 'Bandages',
+  mail: 'Chainmail',
+  quilted: 'Quilted',
 } as const;
 export type PatternId = keyof typeof PATTERNS;
 
@@ -171,6 +173,38 @@ export function paintPattern(id: PatternId, color: string, color2: string, seed 
         else if (t === 1) c = mix(base, [255, 255, 255], 0.18);
         const st = stain(x, y);
         return st > 0.62 ? mix(c, c2, Math.min(0.6, (st - 0.62) * 3)) : c;
+      });
+      break;
+    }
+    case 'mail': {
+      // rows of interlocking rings, every other row offset half a ring (8 px rings: 16 per tile)
+      const S = 8;
+      each((x, y) => {
+        const row = Math.floor(y / (S * 0.75));
+        const ox = row % 2 ? S / 2 : 0;
+        const cy = row * S * 0.75 + S * 0.375;
+        const cx = Math.round((x - ox) / S) * S + ox;
+        // nearest ring centre in this row or the row below (they overlap)
+        // overlapping rings: a bright wire on the near ring, the rest of the ring in shade, dark gaps
+        let wire = Infinity;
+        let inside = false;
+        for (const [rx, ry] of [[cx, cy], [cx + S / 2, cy + S * 0.75], [cx - S / 2, cy + S * 0.75], [cx + S / 2, cy - S * 0.75], [cx - S / 2, cy - S * 0.75], [cx + S, cy], [cx - S, cy]]) {
+          const dd = Math.hypot(x - rx, y - ry);
+          wire = Math.min(wire, Math.abs(dd - S * 0.5));
+          if (dd < S * 0.62) inside = true;
+        }
+        return wire < 0.7 ? light : wire < 1.4 ? base : inside ? mix(base, black, 0.3) : mix(base, black, 0.6);
+      });
+      break;
+    }
+    case 'quilted': {
+      // diamond quilting: stitched seams on a 16 px diagonal grid, each cell puffed (lighter centre)
+      each((x, y) => {
+        const a = (((x + y) % 16) + 16) % 16;
+        const b = (((x - y) % 16) + 16) % 16;
+        const seam = Math.min(a, 16 - a, b, 16 - b);
+        if (seam < 1) return (x + y) % 3 === 0 ? mix(base, c2, 0.5) : mix(base, black, 0.35);
+        return mix(base, [255, 255, 255], Math.min(0.18, seam * 0.03));
       });
       break;
     }
