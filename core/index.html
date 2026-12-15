@@ -160,6 +160,8 @@
           <h2>Markers</h2>
           <p class="hint">Drag the balls onto the joints: <span style="color:#ffe14a">●</span> centre, <span style="color:#ff5c8a">●</span> left side, <span style="color:#5cd6ff">●</span> right side. The model's left is on <em>your</em> right when it faces you.</p>
           <div class="row"><label>Mirror</label><input id="rig-mirror" type="checkbox" checked /><span class="hint" style="margin:0">move both sides together</span></div>
+          <div class="row" title="How much of the legs' sideways angle, as modelled, the animations keep. 1 = as modelled (a wide stance walks wide), 0 = feet tucked under the hip joints. Any value works."><label>Stance</label><input id="rig-stance" type="number" step="0.1" value="1" /><span class="hint" style="margin:0">1 = as modelled</span></div>
+          <div class="row" title="Measure which way each palm faces and turn the forearms so the animations' grips and gestures line up"><label>Palms</label><input id="rig-palms" type="checkbox" checked /><span class="hint" style="margin:0">match the animations' hands</span></div>
           <div class="btnrow">
             <button class="btn" id="rig-auto" title="Guess the marker positions again">🎯 Auto-place</button>
             <button class="btn accent" id="rig-go" title="Skin the model and play an animation">▶ Rig &amp; preview</button>

@@ -36,3 +36,50 @@ having upstream, port it over deliberately, as a separate change in that repo.
   pattern; a garment can now carry its own random colours (`GARMENTS[slot][id].colors`). New
   themes **Office & formal** and **Western**; Casual draws from the new pieces too.
   Tests: `tests/civilian.test.ts`.
+- **Accessories & bits** (`src/core/accessories.ts`, runs after every other wardrobe module): a new
+  slot **`gear`** (hip: belt pouches, thigh holster, dagger across the back, coin purse; each brings
+  its own strap when no belt is worn), satchel and bedroll (back), poncho (armor), amulet, bead
+  necklace and dog tags (neck), glasses, sunglasses and monocle (mask). Pendants and straps sit on
+  top of whatever is worn, poncho included. Recipes saved before `gear` existed still build, and a
+  slot that arrives without colours gets defaults (`character.ts`). Several themes draw from the
+  new pieces (their random characters differ from upstream for the same seed; adding the slot
+  itself doesn't change any other slot's dice). Tests: `tests/accessories.test.ts`.
+- **`tube()` pointing along z** (`src/core/clothing.ts`): its frame collapsed to a line, so gas
+  mask lenses and goggles were invisible. Now it picks another up hint there; every other direction
+  is unchanged. (Upstream has the same bug.)
+- **Rigging imported models** (`src/rigger/*`, `src/core/ik.ts`, `src/app/rigmode.ts`, `index.html`):
+  - new markers: pelvis (`hips`), `chest`, `head` pivot and left / right hip joints (`hip.L`,
+    `hip.R`). Marker sets saved before them still rig: `completeMarkers` fills in the old guesses.
+  - **Stance** (rig option, default 1): legs keep their modelled sideways angle in every clip
+    instead of being swung straight down from the hip joints (a wide-legged model no longer gets
+    its feet pinched together). 0 = the old behaviour.
+  - **Plant feet** now applies to imported models too (it only did for generated ones).
+    `solveLeg` handles legs that don't point straight down at rest; for generated characters
+    it gives exactly the old result.
+  - **Palms**: each hand's palm direction is measured from the mesh and the forearm turned so it
+    faces the way the clips expect (generated hands are built palm-down).
+- **Level pelvis & flat feet** (`src/core/level.ts`, run on generated and imported characters;
+  plus a spine counter-lean in the walk / run gait in `anim.ts`): hips that sway, turn and dip
+  no longer drag the legs along as one stiff piece. The legs swing as if from a level pelvis
+  (pitch still passes through), and a foot on the floor never stands on its edge. Clips that
+  move the whole body on purpose (deaths, falls, prone, climbing, sitting, riding, kicks, hit
+  reactions) are left as they were. Every character's animations change a
+  little. Tests: `tests/level.test.ts`.
+- **Climbing contact** (`climbContact` in `src/core/level.ts`): ladders, climbing walls and rock
+  faces put each hand on the wall where the toes reach (arm IK every frame), one hand per side on
+  ladders. Hands used to float in front of the wall or sink into it depending on proportions.
+- **Imported models build their clips on a straightened skeleton** (`canonicalSkeleton` in
+  `src/rigger/retarget.ts`): grips, wall hugs, tools and climbing solve their IK on the model's
+  bones straightened into the clips' rest pose, then play retargeted on the real, bent skeleton
+  (matching to 0.00 cm). Before, that IK ran on the bent skeleton and missed (Wall Hug arms).
+- **Rigging split for the Studio** (`prepareRig` + `writeRig` in `src/rigger/rig.ts`): rigging once
+  and writing one clip at a time makes previews fast. `rigModel` still does both and gives the same
+  file. `MARKER_LINKS` (the lines between markers) moved to `src/rigger/markers.ts`.
+
+## Brought over from upstream
+
+- **2026-12-11: upstream `ca3dcb0`…`ad67bde`** (Natural set, Fighting-game set, Soccer set, RPG set,
+  plus `docs/RIG.md`), applied as a patch from `820d7d9..ad67bde`. It merged without conflicts with
+  the Studio changes above. The new fighting, sword, dodge, spell, soccer-kick and goalkeeper clips
+  are on the `levelPelvis` "whole body on purpose" list (`src/core/level.ts`). Their hip turn aims
+  the strike or the dive, so it is left alone.

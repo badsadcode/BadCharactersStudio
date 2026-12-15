@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { autoMarkers, MARKER_IDS, MARKER_LABELS, MarkerId, Markers, moveMirrored } from '../rigger/markers';
+import { autoMarkers, MARKER_IDS, MARKER_LABELS, MARKER_LINKS, MarkerId, Markers, moveMirrored } from '../rigger/markers';
 import { loadModel, Model } from '../rigger/model';
 import { rigModel, RigResult } from '../rigger/rig';
 
@@ -51,11 +51,6 @@ export function createRigMode(host: RigHost) {
   const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.55 }));
   lines.renderOrder = 19;
   group.add(lines);
-  const LINKS: [MarkerId, MarkerId][] = [
-    ['groin', 'neck'], ['neck', 'chin'],
-    ['neck', 'shoulder.L'], ['shoulder.L', 'elbow.L'], ['elbow.L', 'wrist.L'], ['groin', 'knee.L'], ['knee.L', 'ankle.L'], ['ankle.L', 'toes.L'],
-    ['neck', 'shoulder.R'], ['shoulder.R', 'elbow.R'], ['elbow.R', 'wrist.R'], ['groin', 'knee.R'], ['knee.R', 'ankle.R'], ['ankle.R', 'toes.R'],
-  ];
 
   const syncBalls = () => {
     if (!markers || !model) return;
@@ -65,7 +60,7 @@ export function createRigMode(host: RigHost) {
       m.scale.setScalar(r);
     }
     const pts: number[] = [];
-    for (const [a, b] of LINKS) pts.push(...markers[a], ...markers[b]);
+    for (const [a, b] of MARKER_LINKS) pts.push(...markers[a], ...markers[b]);
     lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     lineGeo.computeBoundingSphere();
   };
@@ -130,7 +125,7 @@ export function createRigMode(host: RigHost) {
     if (!model || !markers) return;
     const t0 = performance.now();
     try {
-      result = rigModel(model, markers, fileName);
+      result = rigModel(model, markers, fileName, rigOpts());
     } catch (err) {
       host.toast(`Rigging failed: ${(err as Error).message}`);
       return;
@@ -179,6 +174,15 @@ export function createRigMode(host: RigHost) {
     if (!f) return;
     await load(new Uint8Array(await f.arrayBuffer()), f.name);
   };
+  const rigOpts = () => {
+    const st = Number($<HTMLInputElement>('rig-stance').value);
+    return { stance: Number.isFinite(st) ? st : 1, palms: $<HTMLInputElement>('rig-palms').checked };
+  };
+  for (const id of ['rig-stance', 'rig-palms'])
+    $(id).addEventListener('change', () => {
+      dirty = true;
+      if (model && markers) rig(clip === 'RestPose' ? 'Idle' : clip);
+    });
   $('rig-file').addEventListener('change', (e) => pickFile((e.target as HTMLInputElement).files?.[0]));
   const vp = $('viewport');
   vp.addEventListener('dragover', (e) => {
@@ -236,7 +240,7 @@ export function createRigMode(host: RigHost) {
     },
     export() {
       if (!model) return host.toast('Choose a .glb first');
-      if (dirty || !result) result = rigModel(model, markers!, fileName);
+      if (dirty || !result) result = rigModel(model, markers!, fileName, rigOpts());
       dirty = false;
       host.download(new Blob([result.glb as BlobPart], { type: 'model/gltf-binary' }), `${fileName}_rigged.glb`);
       host.toast(`Exported ${fileName}_rigged.glb (${(result.glb.length / 1024).toFixed(0)} KB)`);

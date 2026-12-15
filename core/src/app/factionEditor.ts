@@ -15,7 +15,7 @@ const DRAFT = '__draft';
 
 const SLOT_LABEL: Record<SlotId, string> = {
   hair: 'Hair', beard: 'Beard', head: 'Headwear', mask: 'Mask', top: 'Top', bottom: 'Bottom', legs: 'Legwear', feet: 'Feet',
-  hands: 'Hands', armor: 'Armour / rig', belt: 'Belt', back: 'Back', neck: 'Neck', prop: 'Hand prop',
+  hands: 'Hands', armor: 'Armour / rig', belt: 'Belt', gear: 'Hip gear', back: 'Back', neck: 'Neck', prop: 'Hand prop',
 };
 const CAMO_SLOTS: SlotId[] = ['head', 'top', 'bottom', 'armor', 'back', 'neck', 'legs'];
 const WEAPON_LABEL = (a: string) => (a === 'smg' ? 'SMG' : a === 'lmg' ? 'LMG' : a[0].toUpperCase() + a.slice(1));

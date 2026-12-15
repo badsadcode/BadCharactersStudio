@@ -52,7 +52,7 @@ export function isDefaultFit(f?: GarmentFit): boolean {
 
 const HEAD_SLOTS = new Set(['hair', 'beard', 'head', 'mask']);
 const CHEST_SLOTS = new Set(['top', 'armor', 'back']);
-const HIP_SLOTS = new Set(['bottom', 'belt']);
+const HIP_SLOTS = new Set(['bottom', 'belt', 'gear']);
 const PAIRED = new Set(['feet', 'hands', 'legs']);
 /** the body's own parts that share a slot's prefix (the head, the neck) */
 const BODY_MATERIALS = new Set(['skin', 'face', 'joint']);

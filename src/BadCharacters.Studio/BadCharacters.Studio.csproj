@@ -13,6 +13,22 @@
     <Company>Bad Ideas Works</Company>
   </PropertyGroup>
 
+  <!--
+    One-file EXE (make-exe.ps1 at the repo root): .NET, WebView2 and the web/ folder are all packed
+    inside. It unpacks itself to %TEMP%\.net on first start, and AppContext.BaseDirectory points
+    there, so CoreBridge finds web/ the same way as in a normal build.
+  -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <!-- the build time, shown in the window title of one-file builds (BuildStamp) -->
+  <ItemGroup Condition="'$(BuildStamp)' != ''">
+    <AssemblyMetadata Include="BuildStamp" Value="$(BuildStamp)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
@@ -40,6 +56,13 @@
       <WebDist Include="$(WebDir)dist\**\*" />
     </ItemGroup>
     <Copy SourceFiles="@(WebDist)" DestinationFiles="@(WebDist->'$(OutDir)web\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishWeb" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="BuildWeb">
+    <ItemGroup>
+      <WebPublish Include="$(WebDir)dist\**\*" />
+      <ResolvedFileToPublish Include="@(WebPublish)" RelativePath="web\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 
 </Project>

@@ -30,6 +30,19 @@ dot), wheel/arrows to step, double-click the label to reset. Ranges are suggesti
 on purpose; the field turns orange. The core accepts any value (shape sliders included) and only
 guards the physically impossible: negative sizes, a head taller than the whole character.
 
+## Rigging your own model
+
+The **Rigging** page gives a `.glb` of yours the Studio's skeleton, skin weights and animations.
+Drag the markers onto the joints (front and side views next to each other), press *Rig & preview*,
+and browse the clips on the Animations page. The mesh and the rigging stay in the worker
+(`web/src/worker.ts`); the marker balls are `web/src/markers.ts`, the flat views `web/src/views.ts`,
+and `Core/RigSession.cs` holds the decisions: markers, height, facing, options, undo.
+
+*Save* writes a `.badrig.json`: markers and settings plus where the model is, never the model
+itself. Export a new version from Blender over the old file and *Reload file* keeps the markers.
+
+Animations and Export act on whichever you worked on last: the generated character or your model.
+
 ## Build & run
 
 Needs the .NET 10 SDK, Node 20+, and the WebView2 runtime (built into Windows 11).
@@ -38,6 +51,11 @@ Needs the .NET 10 SDK, Node 20+, and the WebView2 runtime (built into Windows 11
 cd core && npm install && cd ..
 dotnet run --project src/BadCharacters.Studio
 ```
+
+**A ready-to-run EXE:** double-click `Make EXE.cmd` (or run `make-exe.ps1`). It builds
+`release/BadCharactersStudio.exe`: one file with .NET and the viewport packed inside, so it runs on
+any 64-bit Windows with the WebView2 runtime. The window title shows the build time. The app can stay
+open while you rebuild; reopen it to get the new version. `release/` is not committed.
 
 Core tests: `cd core && npx vitest run` (thorough: about 20 minutes).
 

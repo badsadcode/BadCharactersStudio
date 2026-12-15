@@ -5,28 +5,32 @@
  */
 import { add, len, lerp, norm, scale, sub, V3 } from '../core/math';
 import type { Bone, BoneName, Dims, Skeleton, Socket } from '../core/skeleton';
-import { Markers, slice, weldIds } from './markers';
+import { completeMarkers, type CoreMarkers, type Markers, slice, weldIds } from './markers';
 import type { Model } from './model';
 
 export interface Fitted {
   skeleton: Skeleton;
   /** end points used for skinning the end bones */
   tips: { head: V3; handL: V3; handR: V3; toeL: V3; toeR: V3 };
+  /** each hand's palm normal as modelled (unsigned: the hand's thinnest direction), if measurable */
+  palms: { L?: V3; R?: V3 };
+  /** the full marker set used (missing ones filled in) */
+  markers: Markers;
 }
 
-export function fitSkeleton(mk: Markers, model: Model): Fitted {
+export function fitSkeleton(given: CoreMarkers, model: Model): Fitted {
   const H = model.height;
   const pos = model.positions;
   const tris = model.triangles;
   const weld = weldIds(pos, H);
+  const mk = completeMarkers(given, pos, tris);
   const widthAt = (y: number) => {
     const isl = slice(pos, tris, weld, y).find((i) => i.x0 < 0 && i.x1 > 0);
     return isl ? { hw: Math.min(-isl.x0, isl.x1), hd: (isl.z1 - isl.z0) / 2, zc: (isl.z0 + isl.z1) / 2 } : { hw: 0.1 * H, hd: 0.06 * H, zc: 0 };
   };
 
-  const hipY = mk.groin[1] + 0.045 * H;
+  const hipY = mk.hips[1];
   const tl = mk.neck[1] - hipY;
-  const zAt = (t: number) => lerp(mk.groin[2], mk.neck[2], t);
   const u = mk.neck[1] / 1.49;
   const bones: Bone[] = [];
   const index: Record<string, number> = {};
@@ -37,12 +41,16 @@ export function fitSkeleton(mk: Markers, model: Model): Fitted {
   const chinY = mk.chin[1];
   const headH = H - chinY;
   add_('Root', null, [0, 0, 0]);
-  add_('Hips', 'Root', [0, hipY, mk.groin[2]]);
-  add_('Spine', 'Hips', [0, hipY + 0.2 * tl, zAt(0.2)]);
-  add_('Chest', 'Spine', [0, hipY + 0.45 * tl, zAt(0.45)]);
-  add_('UpperChest', 'Chest', [0, hipY + 0.7 * tl, zAt(0.7)]);
-  add_('Neck', 'UpperChest', [0, mk.neck[1] - 0.02 * tl, mk.neck[2]]);
-  add_('Head', 'Neck', [0, chinY + 0.12 * headH, lerp(mk.neck[2], mk.chin[2], 0.3)]);
+  // the spine runs pelvis → chest → base of neck; Spine and UpperChest sit between those
+  const c0: V3 = [0, mk.hips[1], mk.hips[2]];
+  const c1: V3 = [0, mk.chest[1], mk.chest[2]];
+  const c2: V3 = [0, mk.neck[1] - 0.02 * tl, mk.neck[2]];
+  add_('Hips', 'Root', c0);
+  add_('Spine', 'Hips', lerp3(c0, c1, 0.45));
+  add_('Chest', 'Spine', c1);
+  add_('UpperChest', 'Chest', lerp3(c1, c2, 0.55));
+  add_('Neck', 'UpperChest', c2);
+  add_('Head', 'Neck', [0, Math.max(mk.head[1], c2[1] + 0.01 * H), mk.head[2]]);
 
   // how far each hand reaches past the wrist: the farthest vertex along the forearm direction
   const handReach = (wr: V3, el: V3, s: number) => {
@@ -82,13 +90,8 @@ export function fitSkeleton(mk: Markers, model: Model): Fitted {
     const kn = mk[`knee.${k}`];
     const an = mk[`ankle.${k}`];
     const to = mk[`toes.${k}`];
-    // hip joint: the centre of this thigh just below the crotch (not derived from the knee, so a
-    // model standing with its feet apart still gets its hip joints where the thighs start)
-    const thigh = slice(pos, tris, weld, mk.groin[1] - 0.03 * H, false)
-      .filter((i) => s * (i.x0 + i.x1) > 0 && Math.abs(i.x0 + i.x1) / 2 < 0.25 * H)
-      .sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0))[0];
-    const hipX = thigh ? (thigh.x0 + thigh.x1) / 2 : s * Math.max(0.05 * H, Math.abs(kn[0]) * 0.9);
-    add_(`${side}UpperLeg` as BoneName, 'Hips', [hipX, hipY, mk.groin[2]]);
+    // hip joint: the marker (its first guess is the centre of the thigh just below the crotch)
+    add_(`${side}UpperLeg` as BoneName, 'Hips', mk[`hip.${k}`]);
     add_(`${side}LowerLeg` as BoneName, `${side}UpperLeg` as BoneName, kn);
     add_(`${side}Foot` as BoneName, `${side}LowerLeg` as BoneName, an);
     add_(`${side}Toes` as BoneName, `${side}Foot` as BoneName, to);
@@ -143,10 +146,59 @@ export function fitSkeleton(mk: Markers, model: Model): Fitted {
     sockets.push({ name: `Socket_${side}Hand`, bone: `${side}Hand`, world: lerp3(wr, tip, 0.5) });
     sockets.push({ name: `Socket_${side}Hip`, bone: 'Hips', world: [s * hip.hw * 1.05, hipY + 0.05 * tl, hip.zc] });
   }
+  const palms: Fitted['palms'] = {};
+  for (const s of [1, -1] as const) {
+    const k = s > 0 ? 'L' : 'R';
+    palms[k] = palmNormal(pos, mk[`wrist.${k}`], tipsHand[s > 0 ? 0 : 1], s, H);
+  }
   return {
     skeleton: { bones, sockets, dims, index },
     tips: { head: [0, H, bones[index.Head].world[2]], handL: tipsHand[0], handR: tipsHand[1], toeL: toeTips[0], toeR: toeTips[1] },
+    palms,
+    markers: mk,
   };
+}
+
+/**
+ * Which way a palm faces: the hand's thinnest direction across the forearm, from the vertices
+ * between the wrist and the fingertips (the eigenvector with the smallest spread). Unsigned.
+ * Undefined when the hand is too round to tell (a fist, a mitten ball).
+ */
+export function palmNormal(pos: ArrayLike<number>, wrist: V3, tip: V3, s: number, H: number): V3 | undefined {
+  const axis = norm(sub(tip, wrist));
+  const L = len(sub(tip, wrist));
+  if (L < 1e-6) return undefined;
+  const pts: V3[] = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    if (s * pos[i] <= 0) continue;
+    const v: V3 = [pos[i] - wrist[0], pos[i + 1] - wrist[1], pos[i + 2] - wrist[2]];
+    const t = v[0] * axis[0] + v[1] * axis[1] + v[2] * axis[2];
+    if (t < 0.1 * L || t > 0.8 * L) continue;
+    const off = sub(v, scale(axis, t));
+    if (len(off) > Math.max(0.6 * L, 0.03 * H)) continue;
+    pts.push(off);
+  }
+  if (pts.length < 12) return undefined;
+  // covariance of the offsets (already perpendicular to the axis)
+  const c = [0, 0, 0];
+  for (const p of pts) for (let j = 0; j < 3; j++) c[j] += p[j] / pts.length;
+  const C = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (const p of pts) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a * 3 + b] += ((p[a] - c[a]) * (p[b] - c[b])) / pts.length;
+  // within the plane across the axis: two directions; find the spread along each by power iteration
+  const e1 = norm(Math.abs(axis[1]) < 0.9 ? sub([0, 1, 0], scale(axis, axis[1])) : sub([1, 0, 0], scale(axis, axis[0])));
+  const e2 = norm([axis[1] * e1[2] - axis[2] * e1[1], axis[2] * e1[0] - axis[0] * e1[2], axis[0] * e1[1] - axis[1] * e1[0]]);
+  const q = (u: V3, w: V3) => { let r = 0; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) r += u[a] * C[a * 3 + b] * w[b]; return r; };
+  const a11 = q(e1, e1);
+  const a22 = q(e2, e2);
+  const a12 = q(e1, e2);
+  const tr = a11 + a22;
+  const disc = Math.sqrt(Math.max(0, ((a11 - a22) / 2) ** 2 + a12 * a12));
+  const lo = tr / 2 - disc;
+  const hi = tr / 2 + disc;
+  if (hi <= 0 || lo / hi > 0.6) return undefined; // too round to say
+  // eigenvector of the smaller eigenvalue in (e1, e2)
+  const ang = 0.5 * Math.atan2(2 * a12, a11 - a22) + Math.PI / 2;
+  return norm(add(scale(e1, Math.cos(ang)), scale(e2, Math.sin(ang))));
 }
 
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];

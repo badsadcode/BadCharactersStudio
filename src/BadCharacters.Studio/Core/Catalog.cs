@@ -19,6 +19,8 @@ public sealed class Catalog
     public List<ShapeSlider> ShapeSliders { get; set; } = [];
     public List<Named> HeadPresets { get; set; } = [];
     public List<ClipCategory> ClipCategories { get; set; } = [];
+    /// <summary>Joint markers for rigging a model (core/src/rigger/markers.ts).</summary>
+    public List<Named> RigMarkers { get; set; } = [];
     public List<string> SkinTones { get; set; } = [];
     public List<string> HairColors { get; set; } = [];
     public List<string> Eyes { get; set; } = [];

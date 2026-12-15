@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -243,5 +245,29 @@ public sealed class ValueField : Grid
     {
         _edit.Visibility = Visibility.Collapsed;
         _text.Visibility = Visibility.Visible;
+    }
+
+    // ────────────────────────────────────────────────── accessibility ──
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>Shows the field to screen readers and UI automation as a labelled number they can read and set.</summary>
+    private sealed class Peer(ValueField owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
+    {
+        public override object? GetPattern(PatternInterface p) => p == PatternInterface.RangeValue ? this : base.GetPattern(p);
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Spinner;
+        protected override string GetClassNameCore() => nameof(ValueField);
+        protected override string GetNameCore() => owner._label.Text;
+        public double Value => owner.Value;
+        public bool IsReadOnly => !owner.IsEnabled;
+        // not a limit here: values outside the suggested range are allowed (see above)
+        public double Minimum => double.MinValue;
+        public double Maximum => double.MaxValue;
+        public double SmallChange => owner.Step;
+        public double LargeChange => owner.Step * 10;
+        public void SetValue(double value)
+        {
+            if (!owner.IsEnabled) throw new System.Windows.Automation.ElementNotEnabledException();
+            owner.SetValueFromUser(value);
+        }
     }
 }

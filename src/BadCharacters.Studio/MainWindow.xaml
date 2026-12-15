@@ -48,10 +48,10 @@
           <Button Style="{StaticResource ToolButton}" Click="OnSurprise" ToolTip="A brand-new random character (Ctrl+N)">
             <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE8B1;" /><TextBlock Text="Surprise" /></StackPanel>
           </Button>
-          <Button Style="{StaticResource ToolButton}" Click="OnOpen" ToolTip="Open a .badchar.json recipe (Ctrl+O)">
+          <Button Style="{StaticResource ToolButton}" Click="OnOpen" ToolTip="Open a character recipe, a saved rig or a .glb to rig (Ctrl+O)">
             <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE8E5;" /><TextBlock Text="Open" /></StackPanel>
           </Button>
-          <Button Style="{StaticResource ToolButton}" Click="OnSave" ToolTip="Save the recipe (Ctrl+S, Ctrl+Shift+S: save as)">
+          <Button Style="{StaticResource ToolButton}" Click="OnSave" ToolTip="Save the recipe, or the rig of your own model (Ctrl+S, Ctrl+Shift+S: save as)">
             <StackPanel><TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" /><TextBlock Text="Save" /></StackPanel>
           </Button>
           <Rectangle Width="1" Fill="{StaticResource Line}" Margin="8,6" />
@@ -95,6 +95,12 @@
         </Grid.RowDefinitions>
         <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1,1,1,0" CornerRadius="8,8,0,0" Padding="8,6">
           <DockPanel>
+            <ComboBox x:Name="ViewBox" DockPanel.Dock="Right" Width="112" Margin="6,0,0,0" SelectionChanged="OnViewMode" ToolTip="Free 3D camera, or flat front / side views (drag to pan, wheel to zoom)">
+              <ComboBoxItem Content="3D" Tag="3d" IsSelected="True" />
+              <ComboBoxItem Content="Front" Tag="front" />
+              <ComboBoxItem Content="Side" Tag="side" />
+              <ComboBoxItem Content="Front + side" Tag="split" />
+            </ComboBox>
             <Button DockPanel.Dock="Right" Click="OnFrame" ToolTip="Frame the character (F)" Padding="8,3">
               <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE740;" />
             </Button>
@@ -134,7 +140,7 @@
         <StackPanel>
           <Border Style="{StaticResource Card}" Margin="0,0,0,8">
             <StackPanel>
-              <TextBlock Style="{StaticResource H1}" Text="Character info" />
+              <TextBlock x:Name="InfoTitle" Style="{StaticResource H1}" Text="Character info" />
               <TextBlock x:Name="InfoName" FontWeight="SemiBold" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
               <TextBlock x:Name="InfoTris" Style="{StaticResource Stat}" />
               <TextBlock x:Name="InfoBones" Style="{StaticResource Stat}" />
@@ -143,7 +149,7 @@
               <TextBlock x:Name="InfoBuild" Style="{StaticResource Stat}" />
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+          <Border x:Name="OutfitCard" Style="{StaticResource Card}" Margin="0,0,0,8">
             <StackPanel>
               <TextBlock Style="{StaticResource H1}" Text="Outfit (layers)" />
               <TextBlock Style="{StaticResource Blurb}" Text="The eye takes a piece off; click it again to put it back. Click a name to edit it." Margin="0,-6,0,6" />

@@ -7,10 +7,12 @@
 import { buildClips, type Clip } from '../core/anim';
 import { Buf, toGlb, writeAnimations, writeBones } from '../export/gltf';
 import { fitSkeleton, type Fitted } from './fit';
-import type { Markers } from './markers';
+import type { CoreMarkers } from './markers';
 import type { Model } from './model';
 import { computeWeights } from './weights';
-import { computeRetarget, retargetClip } from './retarget';
+import { canonicalSkeleton, computeRetarget, retargetClip, type RetargetOptions } from './retarget';
+import { plantStationaryFeet } from '../core/ik';
+import { climbContact, flatFeet, levelPelvis } from '../core/level';
 import { withInteractions } from '../core/interact';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -23,15 +25,59 @@ export interface RigResult {
   warnings: string[];
 }
 
-export function rigModel(model: Model, markers: Markers, name = 'Imported'): RigResult {
+export interface RigOptions {
+  /** sideways leg stance kept from the model: 1 = as modelled (default), 0 = feet under the hips */
+  stance?: number;
+  /** pin the feet in clips where they're meant to stay put (idles, gestures, tools…); default on */
+  plantFeet?: boolean;
+  /** turn forearms so modelled palms face the way the clips expect; default on */
+  palms?: boolean;
+}
+
+/** A model that has been rigged but not written yet: skeleton, skin weights and every clip. */
+export interface RiggedModel {
+  model: Model;
+  name: string;
+  fitted: Fitted;
+  clips: Clip[];
+  joints: Uint8Array;
+  weights: Float32Array;
+  options: Required<RigOptions>;
+  warnings: string[];
+}
+
+export function rigModel(model: Model, markers: CoreMarkers, name = 'Imported', opts: RigOptions = {}): RigResult {
+  const r = prepareRig(model, markers, name, opts);
+  return { fitted: r.fitted, clips: r.clips, glb: writeRig(r), warnings: r.warnings };
+}
+
+/** Everything but the file: the part that has to run again when a marker or an option changes. */
+export function prepareRig(model: Model, markers: CoreMarkers, name = 'Imported', opts: RigOptions = {}): RiggedModel {
   const fitted = fitSkeleton(markers, model);
   const sk = fitted.skeleton;
   // clips are written for straight legs and arms along armDir: play them on the model's own pose
-  const rt = computeRetarget(sk);
-  const clips = withInteractions(sk, buildClips(sk)).map((c) => retargetClip(c, sk, rt));
+  const ro: RetargetOptions = { stance: opts.stance ?? 1, palms: opts.palms === false ? undefined : fitted.palms };
+  const rt = computeRetarget(sk, ro);
+  // every clip is built (and its grips / IK solved) on the straightened skeleton, then played on
+  // the model's own
+  const canon = canonicalSkeleton(sk, rt);
+  let clips = climbContact(canon, levelPelvis(canon, withInteractions(canon, buildClips(canon)))).map((c) => retargetClip(c, sk, rt));
+  // feet on the floor stand flat, and stay exactly where they are while the body sways, as on
+  // generated characters
+  clips = flatFeet(sk, clips);
+  if (opts.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
   const { joints, weights } = computeWeights(model.positions, model.triangles, fitted);
-  const warnings = [...model.warnings];
+  return {
+    model, name, fitted, clips, joints, weights,
+    options: { stance: ro.stance ?? 1, plantFeet: opts.plantFeet !== false, palms: opts.palms !== false },
+    warnings: [...new Set(model.warnings)],
+  };
+}
 
+/** The GLB, with all the clips or just some of them (a preview only needs the one it plays). */
+export function writeRig(rigged: RiggedModel, clips: Clip[] = rigged.clips): Uint8Array {
+  const { model, name, fitted, joints, weights, options } = rigged;
+  const sk = fitted.skeleton;
   const src = model.gltf;
   const json: any = JSON.parse(JSON.stringify(src.json));
   const bb = new Buf({ bin: src.bin, views: json.bufferViews ?? [], accessors: json.accessors ?? [] });
@@ -99,7 +145,8 @@ export function rigModel(model: Model, markers: Markers, name = 'Imported'): Rig
           humanoid: Object.fromEntries(sk.bones.filter((b) => b.name !== 'Root').map((b) => [b.name, b.name])),
           sockets: sk.sockets.map((s) => s.name),
           clips: clips.map((c) => ({ name: c.name, duration: c.duration, loop: c.loop, ...(c.travel ? { travel: c.travel } : {}) })),
-          markers,
+          markers: fitted.markers,
+          rig: options,
         },
       },
     },
@@ -109,5 +156,5 @@ export function rigModel(model: Model, markers: Markers, name = 'Imported'): Rig
   json.buffers = [{ byteLength: bin.byteLength }];
   json.bufferViews = bb.views;
   json.accessors = bb.accessors;
-  return { fitted, clips, glb: toGlb(json, bin), warnings: [...new Set(warnings)] };
+  return toGlb(json, bin);
 }

@@ -69,7 +69,9 @@ describe('planted feet', () => {
       const b = off.clips.find((c) => c.name === n)!.sample(0.3);
       expect(JSON.stringify(a), n).toBe(JSON.stringify(b));
     }
-    expect(drift(off, 'IdleDrunk')).toBeGreaterThan(0.05);
+    // switched off, the drunk sway still slides the feet (less than it used to: the legs now swing
+    // from a level pelvis, see level.ts); switched on, they stay put
+    expect(drift(off, 'IdleDrunk')).toBeGreaterThan(drift(on, 'IdleDrunk') + 0.01);
   });
 });
 

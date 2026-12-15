@@ -8,18 +8,34 @@
 import type { V3 } from '../core/math';
 
 export const MARKER_IDS = [
-  'chin', 'neck', 'groin',
+  'chin', 'head', 'neck', 'chest', 'hips', 'groin',
+  'hip.L', 'hip.R',
   'shoulder.L', 'elbow.L', 'wrist.L', 'knee.L', 'ankle.L', 'toes.L',
   'shoulder.R', 'elbow.R', 'wrist.R', 'knee.R', 'ankle.R', 'toes.R',
 ] as const;
 export type MarkerId = (typeof MARKER_IDS)[number];
 export type Markers = Record<MarkerId, V3>;
+/** the markers every rig needs; the rest (head, chest, hips, hip joints) can be worked out from these */
+export const CORE_MARKERS = [
+  'chin', 'neck', 'groin',
+  'shoulder.L', 'elbow.L', 'wrist.L', 'knee.L', 'ankle.L', 'toes.L',
+  'shoulder.R', 'elbow.R', 'wrist.R', 'knee.R', 'ankle.R', 'toes.R',
+] as const;
+export type CoreMarkers = Record<(typeof CORE_MARKERS)[number], V3> & Partial<Markers>;
 
 export const MARKER_LABELS: Record<MarkerId, string> = {
-  chin: 'Chin', neck: 'Base of neck', groin: 'Groin',
+  chin: 'Chin', head: 'Head pivot (top of the neck)', neck: 'Base of neck', chest: 'Chest', hips: 'Pelvis (Hips bone)', groin: 'Groin (crotch)',
+  'hip.L': 'Left hip joint', 'hip.R': 'Right hip joint',
   'shoulder.L': 'Left shoulder', 'elbow.L': 'Left elbow', 'wrist.L': 'Left wrist', 'knee.L': 'Left knee', 'ankle.L': 'Left ankle', 'toes.L': 'Left ball of foot',
   'shoulder.R': 'Right shoulder', 'elbow.R': 'Right elbow', 'wrist.R': 'Right wrist', 'knee.R': 'Right knee', 'ankle.R': 'Right ankle', 'toes.R': 'Right ball of foot',
 };
+
+/** the bones between markers, for drawing the skeleton being shaped */
+export const MARKER_LINKS: readonly [MarkerId, MarkerId][] = [
+  ['groin', 'hips'], ['hips', 'chest'], ['chest', 'neck'], ['neck', 'head'], ['head', 'chin'],
+  ['neck', 'shoulder.L'], ['shoulder.L', 'elbow.L'], ['elbow.L', 'wrist.L'], ['hips', 'hip.L'], ['hip.L', 'knee.L'], ['knee.L', 'ankle.L'], ['ankle.L', 'toes.L'],
+  ['neck', 'shoulder.R'], ['shoulder.R', 'elbow.R'], ['elbow.R', 'wrist.R'], ['hips', 'hip.R'], ['hip.R', 'knee.R'], ['knee.R', 'ankle.R'], ['ankle.R', 'toes.R'],
+];
 
 /** the marker on the other side (centre markers mirror onto themselves) */
 export function mirrorOf(id: MarkerId): MarkerId {
@@ -227,5 +243,35 @@ export function autoMarkers(pos: ArrayLike<number>, tris: ArrayLike<number>): Ma
     }
     m[`toes.${k}`] = [ax, ankleY * H * 0.4, az + (toeZ - az) * 0.7];
   }
-  return m as Markers;
+  return completeMarkers(m as CoreMarkers, pos, tris);
+}
+
+/**
+ * Fill in the markers a set may be missing (sets saved before they existed, or the first guess):
+ * pelvis a little above the groin, hip joints at the centre of each thigh just below the crotch
+ * (not from the knee, so a model standing with its feet apart still gets its hips where the
+ * thighs start), chest and head pivot in proportion between groin, neck and chin.
+ */
+export function completeMarkers(mk: CoreMarkers, pos: ArrayLike<number>, tris: ArrayLike<number>): Markers {
+  let H = 0;
+  for (let i = 1; i < pos.length; i += 3) H = Math.max(H, pos[i]);
+  const out = { ...mk } as Markers;
+  const hipY = mk.groin[1] + 0.045 * H;
+  out.hips ??= [0, hipY, mk.groin[2]];
+  const hy = out.hips[1];
+  const tl = mk.neck[1] - hy;
+  out.chest ??= [0, hy + 0.45 * tl, mk.groin[2] + (mk.neck[2] - mk.groin[2]) * 0.45];
+  out.head ??= [0, mk.chin[1] + 0.12 * (H - mk.chin[1]), mk.neck[2] + (mk.chin[2] - mk.neck[2]) * 0.3];
+  if (!out['hip.L'] || !out['hip.R']) {
+    const weld = weldIds(pos, H);
+    const isl = slice(pos, tris, weld, mk.groin[1] - 0.03 * H, false);
+    for (const s of [1, -1]) {
+      const k = s > 0 ? 'hip.L' : 'hip.R';
+      if (out[k]) continue;
+      const thigh = isl.filter((i) => s * (i.x0 + i.x1) > 0 && Math.abs(i.x0 + i.x1) / 2 < 0.25 * H).sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0))[0];
+      const kn = mk[s > 0 ? 'knee.L' : 'knee.R'];
+      out[k] = [thigh ? (thigh.x0 + thigh.x1) / 2 : s * Math.max(0.05 * H, Math.abs(kn[0]) * 0.9), hy, out.hips[2]];
+    }
+  }
+  return out;
 }

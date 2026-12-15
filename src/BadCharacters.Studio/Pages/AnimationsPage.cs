@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,7 +6,7 @@ namespace BadCharacters.Studio.Pages;
 
 /// <summary>
 /// Animations: browse all clips by category, click one to play it. The tick on each clip decides
-/// whether it goes into the exported GLB (recipe <c>mesh.clips</c>; unset = all of them).
+/// whether it goes into the exported GLB (recipe <c>mesh.clips</c>, or your own model's rig; unset = all).
 /// </summary>
 public sealed class AnimationsPage(StudioContext ctx) : StudioPage(ctx)
 {
@@ -25,8 +24,8 @@ public sealed class AnimationsPage(StudioContext ctx) : StudioPage(ctx)
 
         _cats = Add(new WrapPanel { Margin = new Thickness(0, 6, 0, 0) });
         var tools = new WrapPanel();
-        Btn("Export all", () => Doc.Set("mesh.clips", null), "Every clip goes into the GLB", tools);
-        Btn("Export none", () => Doc.Set("mesh.clips", new JsonArray()), "Then tick the ones you want", tools);
+        Btn("Export all", () => Ctx.ExportClips = null, "Every clip goes into the GLB", tools);
+        Btn("Export none", () => Ctx.ExportClips = [], "Then tick the ones you want", tools);
         Add(tools);
         Add(_count);
 
@@ -82,7 +81,7 @@ public sealed class AnimationsPage(StudioContext ctx) : StudioPage(ctx)
     private void Refill()
     {
         var q = _search.Text.Trim();
-        var exported = Doc.Get("mesh.clips") is JsonArray arr ? arr.Select(n => n?.GetValue<string>()).ToHashSet() : null;
+        var exported = Ctx.ExportClips?.ToHashSet();
         var shown = Ctx.Clips
             .Where(c => _category == "all" || CategoryOf(c) == _category)
             .Where(c => q.Length == 0 || c.Contains(q, StringComparison.OrdinalIgnoreCase))
@@ -106,12 +105,10 @@ public sealed class AnimationsPage(StudioContext ctx) : StudioPage(ctx)
 
     private void SetExported(string clip, bool on)
     {
-        var set = Doc.Get("mesh.clips") is JsonArray arr
-            ? arr.Select(n => n!.GetValue<string>()).ToList()
-            : Ctx.Clips.ToList();
+        var set = (Ctx.ExportClips ?? Ctx.Clips.ToList()).ToList();
         set.Remove(clip);
         if (on) set.Add(clip);
-        Doc.Set("mesh.clips", set.Count == Ctx.Clips.Length ? null : new JsonArray(set.Select(s => (JsonNode)JsonValue.Create(s)!).ToArray()));
+        Ctx.ExportClips = set.Count == Ctx.Clips.Length ? null : set;
     }
 
     private static string Label(string clip) =>

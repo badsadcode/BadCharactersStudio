@@ -9,12 +9,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { HostMessage, PageMessage } from './protocol';
+import type { MarkerId, Markers } from '../../core/src/rigger/markers';
+import { MarkerLayer } from './markers';
+import type { HostMessage, PageMessage, RigOptions, Subject } from './protocol';
+import { Views } from './views';
 import type { WorkerIn } from './worker';
 
 // ─────────────────────────────────────────────────────────────── host bridge ──
 interface WebView {
   postMessage(msg: unknown): void;
+  postMessageWithAdditionalObjects?(msg: unknown, objects: ArrayLike<unknown>): void;
   addEventListener(type: 'message', fn: (e: { data: unknown }) => void): void;
 }
 const webview: WebView | undefined = (window as unknown as { chrome?: { webview?: WebView } }).chrome?.webview;
@@ -56,6 +60,17 @@ const grid = new THREE.GridHelper(30, 60, 0x4a3f6b, 0x2e2843);
 (grid.material as THREE.Material).opacity = 0.7;
 grid.position.y = -0.001;
 scene.add(grid);
+
+const views = new Views(canvas, camera, controls, document.getElementById('labels')!);
+const markers = new MarkerLayer(scene, canvas, views, document.getElementById('tip')!, {
+  moved(m, done) {
+    rig.markers = m;
+    rig.dirty = true;
+    toHost({ type: 'rigMarkers', markers: m, done });
+    if (done) showClip();
+  },
+  selected: (marker) => toHost({ type: 'rigSelected', marker }),
+});
 
 // ─────────────────────────────────────────────────────────────────── actor ──
 interface Actor {
@@ -109,11 +124,25 @@ async function makeActor(glb: Uint8Array, clip: string): Promise<Actor> {
   return a;
 }
 
+/** an imported model brings its own textures along on every clip: let the old ones go */
+function dispose(a: Actor) {
+  a.helper.dispose();
+  for (const m of a.meshes) {
+    m.geometry.dispose();
+    const orig = a.lit.get(m)!;
+    for (const mat of Array.isArray(orig) ? orig : [orig]) {
+      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+      mat.dispose();
+    }
+  }
+}
+
 function swapActor(next: Actor) {
   const time = actor?.action?.time ?? 0;
   if (actor) {
     scene.remove(actor.root, actor.helper);
     actor.mixer.stopAllAction();
+    dispose(actor);
   }
   actor = next;
   scene.add(next.root, next.helper);
@@ -144,15 +173,7 @@ function applyView() {
 }
 
 function frameCamera() {
-  if (!actor) return;
-  const box = new THREE.Box3().setFromObject(actor.root);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  const h = Math.max(size.y, 0.5);
-  const dist = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.35;
-  const dir = camera.position.clone().sub(controls.target).normalize();
-  controls.target.copy(center);
-  camera.position.copy(center).addScaledVector(dir, dist);
+  if (actor) views.frame(new THREE.Box3().setFromObject(actor.root));
 }
 
 // ─────────────────────────────────────────────────────────────────── worker ──
@@ -160,39 +181,67 @@ const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'modu
 const send = (m: WorkerIn) => worker.postMessage(m);
 
 /**
- * Latest-wins building: while the worker is busy, newer recipes replace the waiting one, so a
- * dragged slider never queues up a backlog of stale characters.
+ * Latest-wins building: while the worker is busy, newer requests replace the waiting one, so a
+ * dragged slider never queues up a backlog of stale characters. Results for a subject that is no
+ * longer on stage are dropped.
  */
+type Job = { subject: 'character'; recipe: unknown; frame: boolean } | { subject: 'model'; frame: boolean };
+let subject: Subject = 'character';
 let busy = false;
-let waiting: { recipe: unknown; frame: boolean } | null = null;
+let waiting: Job | null = null;
 let seq = 0;
 let frameNext = false;
-function build(recipe: unknown, frame: boolean) {
+function build(job: Job) {
   if (busy) {
-    waiting = { recipe, frame: frame || (waiting?.frame ?? false) };
+    waiting = { ...job, frame: job.frame || (waiting?.subject === job.subject && waiting.frame) };
     return;
   }
   busy = true;
-  frameNext = frame;
+  frameNext = job.frame;
   toHost({ type: 'building' });
-  send({ op: 'build', seq: ++seq, recipe: recipe as never, clip: wantedClip });
+  if (job.subject === 'model') {
+    rig.dirty = false;
+    send({ op: 'rigBuild', seq: ++seq, markers: rig.markers!, options: rig.options, clip: clipNow() });
+  } else send({ op: 'build', seq: ++seq, recipe: job.recipe as never, clip: clipNow() });
 }
 function next() {
   busy = false;
-  if (waiting) {
-    const w = waiting;
-    waiting = null;
-    build(w.recipe, w.frame);
-  }
+  const w = waiting;
+  waiting = null;
+  if (w && w.subject === subject) build(w);
+}
+
+/** your own model: markers and options as the Studio last set them (the mesh lives in the worker) */
+const rig = {
+  loaded: false,
+  markers: null as Markers | null,
+  options: {} as RigOptions,
+  /** placing markers: the model stands in its own pose with the balls on it */
+  placing: false,
+  /** changed since the last build */
+  dirty: false,
+};
+const clipNow = () => (subject === 'model' && rig.placing ? 'RestPose' : wantedClip);
+function buildModel(frame: boolean) {
+  if (subject === 'model' && rig.loaded) build({ subject: 'model', frame });
+}
+/** clips of whatever is on stage */
+let clipList: string[] = [];
+/** play what should be playing now; a changed rig is rebuilt first (not while placing: nothing to see yet) */
+function showClip() {
+  if (subject === 'model' && rig.dirty && !rig.placing) return buildModel(false);
+  if (busy) return; // checked again when the running build lands
+  if (actor && actor.clip !== clipNow() && clipList.includes(clipNow())) send({ op: 'clip', seq: ++seq, clip: clipNow(), subject });
 }
 
 const pending = new Map<number, (reply: Record<string, unknown>) => void>();
 let callId = 1_000_000;
-function callWorker(m: { op: 'call'; call: never } | { op: 'export'; recipe: never }): Promise<Record<string, unknown>> {
+type WithoutId<T> = T extends { id: number } ? Omit<T, 'id'> : never;
+function callWorker(m: WithoutId<WorkerIn>, transfer: Transferable[] = []): Promise<Record<string, unknown>> {
   const id = ++callId;
   return new Promise((res) => {
     pending.set(id, res);
-    send({ ...m, id } as WorkerIn);
+    worker.postMessage({ ...m, id }, transfer);
   });
 }
 
@@ -202,21 +251,30 @@ worker.onmessage = async (e: MessageEvent) => {
     case 'catalog':
       toHost({ type: 'ready', catalog: m.catalog });
       if (!webview) {
-        const r = await callWorker({ op: 'call', call: { kind: 'preset', preset: '' } as never });
-        build(r.recipe, true);
+        const r = await callWorker({ op: 'call', call: { kind: 'preset', preset: '' } });
+        build({ subject: 'character', recipe: r.recipe, frame: true });
       }
       break;
     case 'built': {
-      const a = await makeActor(m.glb, m.clip);
-      swapActor(a);
-      if (frameNext) frameCamera();
-      toHost({ type: 'built', stats: m.stats, clips: m.clips, clip: m.clip });
+      if (m.subject === subject) {
+        const a = await makeActor(m.glb, m.clip);
+        if (m.subject === subject) {
+          swapActor(a);
+          clipList = m.clips;
+          if (frameNext) frameCamera();
+          toHost({ type: 'built', subject: m.subject, stats: m.stats, clips: m.clips, clip: m.clip });
+        }
+      }
       next();
+      showClip(); // another clip may have been picked while this was being built
       break;
     }
-    case 'clip':
-      swapActor(await makeActor(m.glb, m.clip));
+    case 'clip': {
+      // only the newest request counts: clips can be clicked faster than a big model loads
+      const a = m.subject === subject && m.seq === seq ? await makeActor(m.glb, m.clip) : null;
+      if (a && m.subject === subject && m.seq === seq) swapActor(a);
       break;
+    }
     case 'reply': {
       const res = pending.get(m.id);
       pending.delete(m.id);
@@ -225,7 +283,10 @@ worker.onmessage = async (e: MessageEvent) => {
     }
     case 'error':
       toHost({ type: 'error', message: m.message });
-      if (m.seq !== undefined) next();
+      if (m.seq !== undefined) {
+        if (subject === 'model') rig.dirty = true; // it never got built: try again on the next change
+        next();
+      }
       if (m.id !== undefined) {
         const res = pending.get(m.id);
         pending.delete(m.id);
@@ -234,6 +295,12 @@ worker.onmessage = async (e: MessageEvent) => {
       break;
   }
 };
+
+function replyGlb(id: number, r: Record<string, unknown>) {
+  if (r.error) return toHost({ type: 'reply', id, error: r.error });
+  const glb = r.glb as Uint8Array;
+  toHost({ type: 'reply', id, glb: toBase64(glb), bytes: glb.byteLength });
+}
 
 function toBase64(bytes: Uint8Array): string {
   let s = '';
@@ -245,11 +312,11 @@ function toBase64(bytes: Uint8Array): string {
 async function onHost(msg: HostMessage) {
   switch (msg.type) {
     case 'recipe':
-      build(msg.recipe, !!msg.frame);
+      build({ subject: 'character', recipe: msg.recipe, frame: !!msg.frame });
       break;
     case 'play':
       wantedClip = msg.clip;
-      if (actor && actor.clip !== msg.clip) send({ op: 'clip', seq: ++seq, clip: msg.clip });
+      showClip();
       break;
     case 'playback':
       if (msg.playing !== undefined) playback.playing = msg.playing;
@@ -270,23 +337,89 @@ async function onHost(msg: HostMessage) {
       frameCamera();
       break;
     case 'op': {
-      const r = await callWorker({ op: 'call', call: msg.op as never });
+      const r = await callWorker({ op: 'call', call: msg.op });
       // the worker's own reply carries its internal id: put the host's id back on top
       toHost({ ...r, op: undefined, type: 'reply', id: msg.id });
       break;
     }
-    case 'export': {
-      const r = await callWorker({ op: 'export', recipe: msg.recipe as never });
-      if (r.error) toHost({ type: 'reply', id: msg.id, error: r.error });
-      else {
-        const glb = r.glb as Uint8Array;
-        toHost({ type: 'reply', id: msg.id, glb: toBase64(glb), bytes: glb.byteLength });
+    case 'export':
+      replyGlb(msg.id, await callWorker({ op: 'export', recipe: msg.recipe as never }));
+      break;
+    case 'camera':
+      views.set(msg.mode);
+      frameCamera();
+      break;
+    case 'subject':
+      if (subject === msg.subject) break;
+      subject = msg.subject;
+      markers.visible = subject === 'model' && rig.placing;
+      buildModel(true); // (a character comes with its own 'recipe' message)
+      break;
+    case 'rigLoad': {
+      try {
+        const res = await fetch(msg.url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`the file can't be read (${res.status})`);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const r = await callWorker(
+          { op: 'rigLoad', bytes, name: msg.name, height: msg.height, yaw: msg.yaw, markers: msg.markers as Markers | undefined, markersHeight: msg.markersHeight },
+          [bytes.buffer],
+        );
+        if (r.error) throw new Error(String(r.error).split('\n')[0]);
+        Object.assign(rig, { loaded: true, markers: r.markers, options: msg.options, placing: msg.placing, dirty: true });
+        markers.set(r.markers as Markers, r.height as number);
+        markers.visible = subject === 'model' && rig.placing;
+        toHost({ ...r, op: undefined, type: 'reply', id: msg.id });
+        buildModel(true);
+      } catch (err) {
+        toHost({ type: 'reply', id: msg.id, error: (err as Error).message });
       }
       break;
     }
+    case 'rigSet':
+      if (msg.mirror !== undefined) markers.mirror = msg.mirror;
+      if (msg.selected !== undefined) markers.select(msg.selected as MarkerId, false);
+      if (msg.markers) {
+        rig.markers = msg.markers as Markers;
+        rig.dirty = true;
+        markers.set(rig.markers);
+      }
+      if (msg.options) {
+        rig.options = msg.options;
+        rig.dirty = true;
+      }
+      if (msg.placing !== undefined) rig.placing = msg.placing;
+      markers.visible = subject === 'model' && rig.placing;
+      if (rig.loaded && subject === 'model') showClip();
+      break;
+    case 'rigMove':
+      markers.place(msg.marker as MarkerId, [msg.x, msg.y, msg.z], true);
+      break;
+    case 'rigAuto':
+      toHost({ ...(await callWorker({ op: 'rigAuto' })), op: undefined, type: 'reply', id: msg.id });
+      break;
+    case 'rigExport':
+      if (rig.markers) replyGlb(msg.id, await callWorker({ op: 'rigExport', markers: rig.markers, options: rig.options, clips: msg.clips }));
+      else toHost({ type: 'reply', id: msg.id, error: 'No model is loaded' });
+      break;
   }
 }
 webview?.addEventListener('message', (e) => onHost((typeof e.data === 'string' ? JSON.parse(e.data) : e.data) as HostMessage));
+// a model file dropped on the viewport: the Studio gets the file itself, so it knows the path
+canvas.addEventListener('dragover', (e) => e.preventDefault());
+canvas.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer?.files;
+  if (f?.length) webview?.postMessageWithAdditionalObjects?.({ type: 'drop' }, f);
+});
+// the Studio's shortcuts, pressed while the viewport has the focus (a key the Studio already handled
+// never gets here, so nothing happens twice)
+const PLAIN = new Set(['Space', 'KeyF']);
+const CTRL = new Set(['KeyZ', 'KeyY', 'KeyS', 'KeyO', 'KeyE', 'KeyN']);
+canvas.addEventListener('keydown', (e) => {
+  if (e.altKey || !(e.ctrlKey ? CTRL : PLAIN).has(e.code)) return;
+  e.preventDefault();
+  toHost({ type: 'key', key: e.code, ctrl: e.ctrlKey, shift: e.shiftKey });
+});
 // for poking at it from devtools
 (window as unknown as { studio: unknown }).studio = { onHost };
 
@@ -296,8 +429,6 @@ function resize() {
   const h = canvas.clientHeight;
   if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
     renderer.setSize(w, h, false);
-    camera.aspect = w / Math.max(h, 1);
-    camera.updateProjectionMatrix();
   }
 }
 const clock = new THREE.Clock();
@@ -314,8 +445,15 @@ function loop() {
       toHost({ type: 'time', time: actor.action.time, duration: actor.action.getClip().duration, playing: playback.playing });
     }
   }
-  controls.update();
-  renderer.render(scene, camera);
+  if (views.mode === '3d') controls.update();
+  views.update();
+  renderer.setScissorTest(true);
+  for (const p of views.panes()) {
+    renderer.setViewport(p.x, 0, p.w, p.h);
+    renderer.setScissor(p.x, 0, p.w, p.h);
+    markers.sizeFor(p);
+    renderer.render(scene, p.camera);
+  }
 }
 loop();
 send({ op: 'catalog' });

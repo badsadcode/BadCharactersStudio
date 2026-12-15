@@ -18,14 +18,21 @@ import { PATTERNS } from '../../core/src/core/patterns';
 import { FIT_KEYS } from '../../core/src/core/fit';
 import { CUT_KEYS } from '../../core/src/core/cut';
 import { autoSpread } from '../../core/src/core/spread';
-import type { RecipeOp } from './protocol';
+import { autoMarkers, completeMarkers, MARKER_IDS, MARKER_LABELS, type Markers } from '../../core/src/rigger/markers';
+import { loadModel, type Model } from '../../core/src/rigger/model';
+import { prepareRig, writeRig, type RiggedModel } from '../../core/src/rigger/rig';
+import type { RecipeOp, RigOptions, Subject } from './protocol';
 
 export type WorkerIn =
   | { op: 'catalog' }
   | { op: 'build'; seq: number; recipe: CharacterRecipe; clip: string }
-  | { op: 'clip'; seq: number; clip: string }
+  | { op: 'clip'; seq: number; clip: string; subject: Subject }
   | { op: 'call'; id: number; call: RecipeOp }
-  | { op: 'export'; id: number; recipe: CharacterRecipe };
+  | { op: 'export'; id: number; recipe: CharacterRecipe }
+  | { op: 'rigLoad'; id: number; bytes: Uint8Array; name: string; height?: number; yaw?: number; markers?: Markers; markersHeight?: number }
+  | { op: 'rigBuild'; seq: number; markers: Markers; options: RigOptions; clip: string }
+  | { op: 'rigAuto'; id: number }
+  | { op: 'rigExport'; id: number; markers: Markers; options: RigOptions; clips?: string[] };
 
 /** The viewer's version of a recipe: every clip available, props visible, no LODs. */
 const preview = (rc: CharacterRecipe): CharacterRecipe => ({
@@ -44,6 +51,23 @@ function previewGlb(clip: string): { glb: Uint8Array; clip: string } {
   return { glb, clip: pick?.name ?? '' };
 }
 
+// ───────────────────────────────────────────────────────── your own model ──
+let imported: { model: Model; name: string } | null = null;
+let rigged: { rig: RiggedModel; key: string } | null = null;
+
+/** rig the model, unless nothing that matters changed since last time */
+function rigFor(markers: Markers, options: RigOptions): RiggedModel {
+  if (!imported) throw new Error('No model is loaded');
+  const key = JSON.stringify([markers, options]);
+  if (rigged?.key !== key) rigged = { rig: prepareRig(imported.model, markers, imported.name, options), key };
+  return rigged.rig;
+}
+
+function rigPreview(rig: RiggedModel, clip: string): { glb: Uint8Array; clip: string } {
+  const pick = rig.clips.find((c) => c.name === clip) ?? rig.clips.find((c) => c.name === 'Idle') ?? rig.clips[0];
+  return { glb: writeRig(rig, [pick]), clip: pick.name };
+}
+
 function catalog() {
   return {
     styles: Object.entries(STYLES).map(([id, s]) => ({ id, label: s.label, blurb: s.blurb })),
@@ -59,6 +83,7 @@ function catalog() {
     cutKeys: CUT_KEYS,
     skinTones: [...SKIN_TONES, ...(THEMES.zombie.skins ?? []).slice(0, 2), '#7ab0d6', '#c98fd6'],
     hairColors: HAIR_COLORS,
+    rigMarkers: MARKER_IDS.map((id) => ({ id, label: MARKER_LABELS[id] })),
     eyes: EYE_STYLES,
     mouths: MOUTH_STYLES,
     brows: BROW_STYLES,
@@ -149,7 +174,7 @@ self.onmessage = (e: MessageEvent<WorkerIn>) => {
         const s = ch.stats;
         post(
           {
-            op: 'built', seq: m.seq, glb, clip,
+            op: 'built', subject: 'character', seq: m.seq, glb, clip,
             clips: ch.clips.map((c) => c.name),
             stats: { name: m.recipe.name, triangles: s.triangles, unoptimized: s.unoptimized, vertices: s.vertices, bones: s.bones, clips: ch.clips.length, morphs: ch.morphs.length, height: m.recipe.body.height, genMs },
           },
@@ -158,9 +183,52 @@ self.onmessage = (e: MessageEvent<WorkerIn>) => {
         break;
       }
       case 'clip': {
-        if (!cached) return;
-        const { glb, clip } = previewGlb(m.clip);
-        post({ op: 'clip', seq: m.seq, glb, clip }, [glb.buffer]);
+        if (m.subject === 'model' ? !rigged : !cached) return;
+        const { glb, clip } = m.subject === 'model' ? rigPreview(rigged!.rig, m.clip) : previewGlb(m.clip);
+        post({ op: 'clip', subject: m.subject, seq: m.seq, glb, clip }, [glb.buffer]);
+        break;
+      }
+      case 'rigLoad': {
+        // the file's own size, unless it's clearly in other units (cm, mm)
+        const probe = m.height ? undefined : loadModel(m.bytes, { yaw: m.yaw });
+        const own = probe && probe.sourceHeight > 0.3 && probe.sourceHeight < 3.5;
+        const model = own ? probe : loadModel(m.bytes, { yaw: m.yaw, height: m.height ?? 1.8 });
+        const k = m.markersHeight ? model.height / m.markersHeight : 1;
+        const markers = m.markers
+          ? completeMarkers(Object.fromEntries(Object.entries(m.markers).map(([id, v]) => [id, v.map((x) => x * k)])) as Markers, model.positions, model.triangles)
+          : autoMarkers(model.positions, model.triangles);
+        imported = { model, name: m.name };
+        rigged = null;
+        post({ op: 'reply', id: m.id, markers, height: model.height, sourceHeight: model.sourceHeight, triangles: model.triangles.length / 3, parts: model.prims.length, warnings: [...new Set(model.warnings)] });
+        break;
+      }
+      case 'rigAuto':
+        if (!imported) throw new Error('No model is loaded');
+        post({ op: 'reply', id: m.id, markers: autoMarkers(imported.model.positions, imported.model.triangles) });
+        break;
+      case 'rigBuild': {
+        const t0 = performance.now();
+        const rig = rigFor(m.markers, m.options);
+        const genMs = performance.now() - t0;
+        const { glb, clip } = rigPreview(rig, m.clip);
+        post(
+          {
+            op: 'built', subject: 'model', seq: m.seq, glb, clip,
+            clips: rig.clips.map((c) => c.name),
+            stats: {
+              name: rig.name, triangles: rig.model.triangles.length / 3, unoptimized: 0, vertices: rig.model.positions.length / 3,
+              bones: rig.fitted.skeleton.bones.length, clips: rig.clips.length, morphs: Math.max(0, ...rig.model.prims.map((p) => p.targets.length)), height: rig.model.height, genMs,
+            },
+          },
+          [glb.buffer],
+        );
+        break;
+      }
+      case 'rigExport': {
+        const rig = rigFor(m.markers, m.options);
+        const want = m.clips && new Set(m.clips);
+        const glb = writeRig(rig, want ? rig.clips.filter((c) => want.has(c.name)) : rig.clips);
+        post({ op: 'reply', id: m.id, glb }, [glb.buffer]);
         break;
       }
       case 'call':

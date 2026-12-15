@@ -154,6 +154,10 @@ no shape keys and are never split into separate clothes.
 | `JumpHurdle` | ❌ | running hurdle jump: lead leg straight over, trail leg swung out to the side. In place, like `Run`; clears ≈ 0.8 × leg length (`extras.props.clears`) |
 | `JumpNatural` | ❌ | **natural set**: a jump straight up with the legs out of step (one heel lifts first, one foot lands first), ballistic flight, a landing that soaks up the fall, and a small settle step. In place |
 | `JumpForwardNatural` | ❌ | **natural set**: standing long jump: pre-swing, swing back, drive; legs swing forward in the air, heel-first landing, the back foot steps up to stand; `extras.travel` ≈ 1.35 × leg length |
+| `IdleNatural` | ✅ | **natural set**: weight on one leg then the other (the hip drops and the knee relaxes on the free side), breathing, small looks around, arms hanging and swaying a beat behind. 8 s loop |
+| `WalkNatural` | ✅ | **natural set**: heel strike, roll, toe-off; the hips rise over the standing leg and dip between steps (from the legs themselves), the pelvis drops and turns with the stride, arms swing a little late. In place; `extras.props.speed` = the ground speed it's made for (m/s) |
+| `RunNatural` | ✅ | **natural set**: a real flight phase, the foot landing under the body, the heel kicking up behind, knees taking the weight. In place; `extras.props.speed` (m/s) |
+| `LandNatural` | ❌ | **natural set**: landing from a drop of about a metre: feet first (right, then left), a deep absorb, arms out for balance, small steps back under the hips. Starts in the air; `extras.props.touchdown` = when the first foot lands (s) |
 | `Slide` | ❌ | running slide: drop in, lead leg out, trailing hand down, get up. In place (the game drives the speed) |
 | `Float` | ✅ | treading water upright; water line around the chest |
 | `Dive` | ❌ | dive from an edge into water, head first; `extras.travel` goes forward and down |
@@ -167,6 +171,13 @@ no shape keys and are never split into separate clothes.
 | `CloseDoor` | ❌ | `OpenDoor` backwards: reach the open door's handle, pull it shut, let go |
 | `PunchLeft/Right` + `High/Mid/Low` | ❌ | from a guard, a straight punch to head / chest / belly height on the centre line, torso twisting into it; low punches dip the knees |
 | `KickLeft/Right` + `High/Mid/Low` | ❌ | front kick: chamber, snap out, re-chamber; leaning back more for higher kicks |
+| `FightStance` | ✅ | **fighting-game set**: orthodox guard (left foot and fist lead, body turned ~30°), bouncing on the balls of the feet with a little weave. Every Fight clip starts and ends on its first frame, so they chain |
+| `FightJab` | ❌ | lead straight with a half step in, the rear heel pushing |
+| `FightCross` | ❌ | rear straight: rear heel turns out, hips drive square, weight onto the front leg |
+| `FightHook` | ❌ | lead hook: load, then hips and lead foot whip round together, elbow up, fist in from the side |
+| `FightUppercut` | ❌ | rear uppercut: dip and turn onto the rear hip, drive up through the legs, fist rising palm-up |
+| `FightFrontKick` | ❌ | rear-leg push kick to the belly: knee up, hips square, ball of the foot out, leaning back; re-chamber and set down |
+| `FightRoundhouse` | ❌ | rear-leg roundhouse to the ribs: step out, lead foot pivots until its heel faces the target, hips turn over, leg swings round flat and snaps back; rear arm swings down against it. `extras.props.targetZ` / `targetY` = where the strikes land (m) |
 | `SwordSlash`, `SwordOverhead`, `SwordThrust` | ❌ | one-handed sword in the right hand (tool socket), lunging; the free hand out for balance |
 | `StaffThrust`, `StaffSwing`, `StaffOverhead` | ❌ | two hands on a staff (right near the middle, left toward the front end) |
 | `AxeChop` | ✅ | two-handed, wind up over the right shoulder, chop into a tree at hip height front-left |
@@ -393,6 +404,81 @@ originals stay exactly as they were, so pick whichever suits the game. They are 
   (heel strike) like a real one.
 - **Physics where it shows.** Flight follows a real ballistic arc for its air time, and landings
   absorb over the distance the landing speed needs.
+- **Hips that ride on the legs.** In walks, runs and idles the hips find their own height from
+  where the planted feet are, so the body rises over the standing leg and dips between steps
+  the way legs really move it, instead of bobbing on a sine wave.
+- **Feet that don't skate.** In the in-place walk and run, a planted foot slides back at exactly
+  the clip's ground speed (`extras.props.speed`); move the character at that speed and the feet
+  stay still on the ground.
 - **Small asymmetries.** The hips, spine, head and each arm have their own timelines, slightly
   out of step.
+
+## The soccer set
+
+Right-footed, facing +Z, in the **Sports** category, built on the natural toolkit (IK feet that don't
+skate or sink, hips riding on the legs). Clips that touch the ball export `extras.props.ballAt`
+(the ball's centre in metres from where the clip starts) and `extras.props.ballTime` (seconds), so
+the game can put the ball exactly there; clips that move the player report `extras.travel`.
+Loops are in place like `Run`, with `extras.props.speed` (m/s).
+
+| Clip | Loop | What it is |
+|---|---|---|
+| `SoccerIdle` | ✅ | ready on the balls of the feet, weight shifting, eyes up |
+| `SoccerJog`, `SoccerSprint` | ✅ | footballer's gaits (sprint leans further, longer stride) |
+| `SoccerDribble` | ✅ | jog with the ball close, head down; the right foot pushes it on every stride (`touchEvery`) |
+| `SoccerBackpedal` | ✅ | running backwards on the toes, leaning forward |
+| `SoccerShuffleLeft`, `SoccerShuffleRight` | ✅ | side-steps, low, feet never crossing |
+| `SoccerPass` | ❌ | step in beside the ball, inside of the foot, short swing |
+| `SoccerShot` | ❌ | laces through the ball, full backswing and high follow-through, landing on the kicking foot |
+| `SoccerChip` | ❌ | a stab under the ball, short follow-through, leaning back |
+| `SoccerCross` | ❌ | long lofted ball: leaning back, the leg wrapping across the body |
+| `SoccerVolley` | ❌ | ball at knee height, struck from the side, leaning away |
+| `SoccerHeader` | ❌ | arch back, snap the forehead through the ball |
+| `SoccerJumpHeader` | ❌ | two-footed leap, arched at the top, heading at the peak, elbows out |
+| `SoccerTrapFoot` | ❌ | the foot rises to a dropping ball and gives with it |
+| `SoccerTrapChest` | ❌ | lean back, arms wide, take it on the chest, let it drop with a turn |
+| `SoccerThrowIn` | ❌ | ball behind the head, step, arch and whip; both feet stay on the ground |
+| `SoccerTackle` | ❌ | lunging block with the inside of the foot |
+| `SoccerSlideTackle` | ❌ | two steps, drop onto the hip and slide, leg out along the ground, then get up |
+| `SoccerCelebrate` | ❌ | leap with both fists up, two fist pumps, arms out wide |
+| `GKReady` | ✅ | keeper's stance: wide, low, on the toes, hands up in front |
+| `GKDiveLeft`, `GKDiveRight` | ❌ | a step and a full-length dive, arms stretched; ends lying on the side |
+| `GKCatchHigh` | ❌ | hop, hands up in a W behind the ball, pull it into the chest |
+| `GKCatchLow` | ❌ | drop low, scoop the ball up the forearms into the chest |
+| `GKPunt` | ❌ | ball held out, step, drop it and volley it from the hands (`ballDropped` = when it's let go) |
+| `GKThrow` | ❌ | overarm throw: ball cocked back in the right hand, step, whip it over the top |
+
+## The RPG set
+
+In the **RPG** category, built on the natural toolkit. Weapons are held with the same convention as
+the other tool clips, so a sword, shield or greatsword attached to `Socket_RightHand_Tool` /
+`Socket_LeftHand_Tool` sits right: a blade (or a shield's handle) runs along the thumb (+Z of the
+tool), the fingers wrap along +Y. Sword in the right hand, shield on the left arm, left foot leading.
+Strikes export `extras.props.hitTime` (or `hitTimes`), blocks `impactTime`, spells `castTime`.
+
+| Clip | Loop | What it is |
+|---|---|---|
+| `RpgTalk` | ✅ | everyday talking: palms open on the points, small nods, weight shifting |
+| `RpgTalkAnimated` | ✅ | telling a story: both hands busy, a "this big!", a point, leaning in |
+| `RpgArgue` | ✅ | leaning in, chopping the air, fist into palm, a shake of the head |
+| `RpgListen` | ✅ | hands loosely together in front, attentive nods |
+| `RpgNodYes`, `RpgShakeNo` | ❌ | a clear nod / head shake |
+| `RpgBow` | ❌ | a courteous bow, hand to the chest |
+| `RpgThink` | ✅ | hand on the chin, arm across |
+| `RpgLaugh` | ❌ | head back, shoulders bouncing, bending over, hand to the belly |
+| `RpgThreaten` | ❌ | step in, fist raised and shaken, back off |
+| `RpgSwordReady` | ✅ | sword-and-shield guard |
+| `RpgSwordSlash`, `RpgSwordBackslash` | ❌ | forehand / backhand cuts: step in, hips turning into the cut |
+| `RpgSwordOverhead` | ❌ | blade up and back, step in, straight down |
+| `RpgSwordThrust` | ❌ | point down to the target, lunge, extend |
+| `RpgShieldBlock` | ❌ | shield up, brace, rocked back by the hit, lower |
+| `RpgShieldBash` | ❌ | step in behind the shield and drive it out |
+| `RpgSwordCombo` | ❌ | slash, backslash, thrust, stepping forward (`extras.travel`) |
+| `RpgGreatswordReady` | ✅ | two-handed guard (right hand on top of the grip) |
+| `RpgGreatswordOverhead`, `RpgGreatswordSweep`, `RpgGreatswordRising` | ❌ | a heavy chop, a full horizontal sweep with the feet pivoting, a rising slash from low |
+| `RpgCastBolt` | ❌ | gather the hand back, thrust it out palm first |
+| `RpgCastArea` | ❌ | both hands rise overhead, then slam down to the ground |
+| `RpgChannel` | ✅ | both hands forward, holding a spell |
+| `RpgHeal` | ❌ | hands raised to the sky, then to the chest |
+| `RpgDodgeBack`, `RpgDodgeLeft`, `RpgDodgeRight` | ❌ | quick hops out of the way, landing ready (`extras.travel`) |
 

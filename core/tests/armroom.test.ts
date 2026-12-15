@@ -18,7 +18,8 @@ const bodies: [string, CharacterRecipe][] = [
   ['realistic', randomRecipe(5, 'realistic', 'casual', 'human')],
   ['fat', (() => { const r = randomRecipe(5, 'realistic', 'casual', 'human'); r.body.fat = 1; r.body.muscle = 0.6; return r; })()],
   ['blocky, arms out', (() => { const r = randomRecipe(7, 'blocky', 'casual', 'human'); r.body.fat = 0.39; r.body.muscle = 0.53; r.body.shape = { ...r.body.shape, shoulderJoints: 1, armLength: 1, armThickness: -1, forearms: 1 }; return r; })()],
-  ['boxy', randomRecipe(11, 'boxy', 'casual', 'human')],
+  // (pinned bare-backed: the casual theme's dice once handed it a backpack, which changes the torso it is measured against)
+  ['boxy', (() => { const r = randomRecipe(11, 'boxy', 'casual', 'human'); r.outfit.back = { ...r.outfit.back, id: 'none' }; return r; })()],
 ];
 
 describe('arm room (tool, fighting, everyday, boat and carrying clips keep the arms out of the body)', () => {
@@ -79,7 +80,8 @@ describe('arm room (tool, fighting, everyday, boat and carrying clips keep the a
     const rc = bodies[3][1];
     const on = generateCharacter(rc);
     const off = generateCharacter({ ...rc, mesh: { ...rc.mesh, armRoom: false } });
-    for (const c of on.clips.filter((c) => !ALL.test(c.name) && !TWIST_CLIPS[c.name] && !/^Upper_/.test(c.name))) {
+    // (the fighting-game set was made with arm room on, like the other fighting clips)
+    for (const c of on.clips.filter((c) => !ALL.test(c.name) && !TWIST_CLIPS[c.name] && !/^(Upper_|Fight|Rpg)/.test(c.name))) {
       const o = off.clips.find((x) => x.name === c.name)!;
       for (const t of [0, 0.37, 0.81]) expect(c.sample(t * c.duration), c.name).toEqual(o.sample(t * o.duration));
     }

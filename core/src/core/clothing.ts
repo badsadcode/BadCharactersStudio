@@ -25,6 +25,7 @@ import { buildCostume } from './costume';
 import { applyCuts } from './cut';
 import { buildMedieval } from './medieval';
 import { buildCivilian } from './civilian';
+import { buildAccessories } from './accessories';
 
 const X: V3 = [1, 0, 0];
 const Z: V3 = [0, 0, 1];
@@ -598,6 +599,8 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
   buildCostume({ rc, sk, body, out, e });
   buildMedieval({ rc, sk, body, out, e });
   buildCivilian({ rc, sk, body, out, e });
+  // last: pendants and straps sit on top of whatever was built before them
+  buildAccessories({ rc, sk, body, out, e });
 
   // sleeve / length / looseness re-cut (see cut.ts), before torn hems so a re-cut hem can tear too
   const cutParts = applyCuts(rc, sk, out, e);
@@ -658,7 +661,9 @@ function capsuleY(name: string, material: string, c: V3, r: number, h: number, w
 }
 
 export function tube(name: string, material: string, c: V3, dir: V3, r: number, h: number, w: Weights): Part {
-  const { p, q } = limbFrame(dir, Z);
+  // (a tube pointing along z needs another up hint, or its frame collapses to a line: gas-mask
+  // lenses and goggles used to vanish)
+  const { p, q } = limbFrame(dir, Math.abs(dir[2]) > 0.98 ? [0, 1, 0] : Z);
   const R = (t: number, s: number) => ring(add(c, scale(dir, t)), p, q, r * s, r * s, 2.4, w);
   return { name, material, capStart: true, capEnd: true, lod: 'small', rings: [R(-h / 2, 0.9), R(-h / 2 + r * 0.2, 1), R(h / 2, 1), R(h / 2 + 0.001, 0.85)] };
 }

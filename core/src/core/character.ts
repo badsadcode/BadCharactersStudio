@@ -19,6 +19,7 @@ import { weaponClips } from './hold';
 import { withInteractions } from './interact';
 import { spreadClips } from './spread';
 import { plantStationaryFeet } from './ik';
+import { climbContact, flatFeet, levelPelvis } from './level';
 import { twistClips } from './twist';
 import { idleFloor, torsoProfile } from './torso';
 import { SCULPTED, sculptBody, voxelize } from './sculpt';
@@ -112,8 +113,9 @@ function materialsFor(rc: CharacterRecipe): Record<string, MaterialDef> {
     glass: { name: 'Glass', color: '#bfe6ff', ...KIND.glass, alpha: 0.28 },
   };
   for (const slot of Object.keys(rc.outfit) as SlotId[]) {
-    const g = rc.outfit[slot];
-    const kind = GARMENTS[slot][g.id]?.kind ?? 'cloth';
+    // (a slot added after a recipe was saved may come in without colours)
+    const g = { ...rc.outfit[slot], color: rc.outfit[slot].color ?? '#6b5a45', color2: rc.outfit[slot].color2 ?? '#3a2a1a' };
+    const kind = GARMENTS[slot]?.[g.id]?.kind ?? 'cloth';
     m[slot] = { name: `${cap(slot)}_${g.id}`, color: g.color, ...KIND[kind] };
     // the recipe's pattern, else the garment's own (chainmail, quilting); 'solid' turns either off
     const pat = g.pattern ?? GARMENTS[slot][g.id]?.pattern;
@@ -395,10 +397,16 @@ export function generateCharacter(recipe: CharacterRecipe): Character {
   const baseClips = buildClips(sk, { rightHandProp: rc.outfit.prop?.id });
   if (torso) idleFloor(sk, torso, baseClips.find((c) => c.name === 'Idle')!);
   let clips = withInteractions(sk, baseClips, torso);
+  // the legs swing from a level pelvis: no stiff whole-body rocking round the middle
+  clips = levelPelvis(sk, clips);
+  // climbing hands on the same wall as the feet
+  clips = climbContact(sk, clips);
   // arm / leg spread: hanging limbs swing out so they don't pass through wide bodies (0 = as built)
   clips = spreadClips(sk, clips, SPREAD.arms * sv(rc.body.shape, 'armSpread'), SPREAD.legs * sv(rc.body.shape, 'legSpread'));
   // hips and torso turn toward the hands in work / fighting clips (hands and feet stay put); off = as they were
   if (rc.mesh.bodyTwist !== false) clips = twistClips(sk, clips, torso);
+  // a foot on the floor stands flat on it, never on its edge
+  clips = flatFeet(sk, clips);
   // feet that should stay put stay put (no sliding while the hips sway); off = the clips as they were
   if (rc.mesh.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
   const weapon = recipe.weapon ? buildWeapon(recipe.weapon) : undefined;

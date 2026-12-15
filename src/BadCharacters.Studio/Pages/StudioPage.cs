@@ -13,6 +13,10 @@ public sealed class StudioContext
 {
     public required RecipeDocument Doc { get; init; }
     public required CoreBridge Bridge { get; init; }
+    /// <summary>Your own model, if one is being rigged.</summary>
+    public required RigSession Rig { get; init; }
+    /// <summary>The viewport shows your own model: Animations and Export are about it, not the recipe.</summary>
+    public bool ModelActive { get; set; }
     public Catalog Catalog { get; set; } = new();
     /// <summary>The recipe as last rolled / loaded: "reset" goes back to these values.</summary>
     public JsonObject Baseline { get; set; } = new();
@@ -21,6 +25,17 @@ public sealed class StudioContext
     public string CurrentClip { get; set; } = "Idle";
     public required Action<string> Toast { get; init; }
     public required Action<string> PlayClip { get; init; }
+
+    /// <summary>Clips that go into the export of what's in the viewport; null = all of them.</summary>
+    public List<string>? ExportClips
+    {
+        get => ModelActive ? Rig.Clips : Doc.Get("mesh.clips") is JsonArray a ? a.Select(n => n!.GetValue<string>()).ToList() : null;
+        set
+        {
+            if (ModelActive) Rig.SetClips(value);
+            else Doc.Set("mesh.clips", value is null ? null : new JsonArray(value.Select(s => (JsonNode)JsonValue.Create(s)!).ToArray()));
+        }
+    }
 
     /// <summary>Ask the core to transform the recipe (style change, reroll…) and adopt the result.</summary>
     public async Task<JsonObject?> ApplyOp(object op, bool frame = false)
