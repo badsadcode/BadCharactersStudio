@@ -33,6 +33,8 @@ export interface Ring {
   bb?: number;
   w: Weights;
   tag?: string;
+  /** where this ring sits along its part, 0 at the first ring to 1 at the last: set by painted skin (atlas UVs), kept through simplification and slicing */
+  v?: number;
 }
 
 export interface Part {
@@ -42,7 +44,8 @@ export interface Part {
   capStart?: boolean;
   capEnd?: boolean;
   /** 'head' maps v to world height so the face texture lines up with the eye line */
-  uv?: { mode: 'arc' } | { mode: 'head'; y0: number; h: number } | { mode: 'wrap' };
+  /** atlas: one tile (x, y, w, h in 0..1) of a shared texture; u goes once round the part (a quarter per box face, from the +p face), v along it (ring.v) */
+  uv?: { mode: 'arc' } | { mode: 'head'; y0: number; h: number } | { mode: 'wrap' } | { mode: 'atlas'; x: number; y: number; w: number; h: number };
   /** fixed number of sides around (teeth and fins: 4) */
   sides?: number;
   /** render inside-out (a throat you look into) */
@@ -102,6 +105,7 @@ export function lerpRing(r0: Ring, r1: Ring, t: number): Ring {
     fbDouble: r0.fbDouble ?? r1.fbDouble,
     bb: lerp(r0.bb ?? 0, r1.bb ?? 0, t),
     w: mergeWeights(r0.w, r1.w, t),
+    ...(r0.v !== undefined && r1.v !== undefined ? { v: lerp(r0.v, r1.v, t) } : {}),
   };
 }
 
@@ -285,7 +289,11 @@ export function loftPart(part: Part, K: number, m: MeshData) {
       // fabric patterns keep the same scale on every part
       // (bevelled rings start at a corner, not the back centre: shift so the face stays at u = 0.5)
       // (box and bevelled rings start at a corner, not the back centre: shift so the face stays at u = 0.5)
-      if (uvMode === 'head') m.uvs.push((arc[k] + (bevel ? bevelPoint(r, 0)[0] : isBox ? r.a : 0)) / per, 1 - v);
+      if (part.uv?.mode === 'atlas') {
+        const t = part.uv;
+        // a hair inside the tile, so nearest filtering never picks the neighbour's texel
+        m.uvs.push(t.x + 1e-4 + (t.w - 2e-4) * (k / K), t.y + 1e-4 + (t.h - 2e-4) * (r.v ?? cum[i] / total));
+      } else if (uvMode === 'head') m.uvs.push((arc[k] + (bevel ? bevelPoint(r, 0)[0] : isBox ? r.a : 0)) / per, 1 - v);
       // creatures: once around the body (u, for countershading), metres along it (v)
       else if (uvMode === 'wrap') m.uvs.push(arc[k] / per, cum[i] / CREATURE_TILE);
       else m.uvs.push(arc[k] / PATTERN_TILE, (cum[i] / PATTERN_TILE));
@@ -313,7 +321,8 @@ export function loftPart(part: Part, K: number, m: MeshData) {
     m.positions.push(...r.c);
     m.normals.push(0, 0, 0);
     const v = part.uv?.mode === 'head' ? (r.c[1] - part.uv.y0) / part.uv.h : cum[ri] / total;
-    m.uvs.push(part.uv?.mode === 'head' ? 0.5 : 0, part.uv?.mode === 'head' ? 1 - v : cum[ri] / PATTERN_TILE);
+    if (part.uv?.mode === 'atlas') m.uvs.push(part.uv.x + part.uv.w / 2, part.uv.y + part.uv.h * (r.v ?? cum[ri] / total));
+    else m.uvs.push(part.uv?.mode === 'head' ? 0.5 : 0, part.uv?.mode === 'head' ? 1 - v : cum[ri] / PATTERN_TILE);
     const [j, ww] = finishWeights(r.w);
     m.joints.push(...j);
     m.weights.push(...ww);

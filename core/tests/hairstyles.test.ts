@@ -23,7 +23,9 @@ describe('hairstyles and beards', () => {
           rc.outfit.head = { ...rc.outfit.head, id: i % 3 === 0 ? 'beanie' : 'none' };
           const parts = buildRawParts(rc, buildSkeleton(rc)).filter((p) => p.name.startsWith(`${slot}.`));
           const hatted = i % 3 === 0;
-          if (!(hatted && (id === 'buzz' || id === 'undercut'))) expect(parts.length, style).toBeGreaterThan(0);
+          // (painted styles paint beards into the face instead of building them)
+          const painted = slot === 'beard' && STYLES[style].paintSkin && id !== 'long';
+          if (!(hatted && (id === 'buzz' || id === 'undercut')) && !painted) expect(parts.length, style).toBeGreaterThan(0);
           for (const p of parts) for (const r of p.rings) expect([...r.c, r.a, r.b].every(Number.isFinite), `${style} ${p.name}`).toBe(true);
         }
       });

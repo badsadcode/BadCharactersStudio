@@ -126,3 +126,16 @@ having upstream, port it over deliberately, as a separate change in that repo.
   grow where a leg needs room) instead of `tails` (which flared like a bell). "Winter city" theme.
 - Hair: buzz, undercut, side parting, slicked back, bob, curly, afro, two braids, dreadlocks.
   Beards: long, chinstrap, Van Dyke, mutton chops. Added to the everyday themes.
+
+## Pixel Painted style (2026-12-17)
+- New style `pixel` (`paintSkin: true`): tall box-section bodies with the anatomy painted on.
+- `src/core/skinpaint.ts` (new): a 256×256 skin atlas, one tile per body part; pecs, abs,
+  obliques, collarbones, shoulder blades, elbows, kneecaps, calves, knuckles, toes, shading round
+  each limb, all scaled by muscle and fat.
+- loft.ts: UV mode `atlas` (a quarter tile per box face, v along the part) and `Ring.v`, each
+  ring's place along its part, kept by `lerpRing` so simplification and culling never move the
+  painted knee.
+- face.ts: `paintFace(..., { pixel })` shades the head in pixels and paints every beard (dithered,
+  two tones); clothing.ts builds no beard geometry in painted styles except the long beard's
+  hanging part. Full-head masks hide the painted beard too.
+- gltf.ts: the painted skin uses the crisp no-mipmap sampler, so atlas tiles never bleed.

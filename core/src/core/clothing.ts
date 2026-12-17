@@ -14,7 +14,7 @@ import { add, clamp, lerp, norm, qRotate, Quat, scale, sub, V3 } from './math';
 import { buildClips, worldPose } from './anim';
 import type { PartMap } from './body';
 import { limbFrame, weightsOf } from './body';
-import { COVERS_HEAD, type CharacterRecipe, type SlotId } from './recipe';
+import { COVERS_HEAD, STYLES, type CharacterRecipe, type SlotId } from './recipe';
 import type { Skeleton } from './skeleton';
 import { Rng, subSeed } from './rng';
 import { buildProps } from './props';
@@ -862,6 +862,8 @@ function buildHair(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weig
 function buildBeard(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weights, at: RingAt): Part[] {
   const id = COVERS_HEAD.has(rc.outfit.mask.id) ? 'none' : rc.outfit.beard.id;
   if (id === 'none' || id === 'stubble') return []; // stubble is painted into the face texture
+  // painted styles paint every beard into the face, except the long one's hanging part
+  if (STYLES[rc.style]?.paintSkin && id !== 'long') return [];
   const m = 'beard';
   const hh = d.headH;
   const mt = mouthLine(d);

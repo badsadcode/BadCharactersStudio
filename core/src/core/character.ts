@@ -13,7 +13,8 @@ import { appendMesh, computeNormals, emptyMesh, loftPart, MeshData, Part, simpli
 import { cullHidden } from './shell';
 import { add, cross, dot, qRotate, scale, sub, V3 } from './math';
 import { addPropBones } from './props';
-import { CharacterRecipe, GARMENTS, MaterialKind, SlotId, SLOTS, STYLES } from './recipe';
+import { CharacterRecipe, COVERS_HEAD, GARMENTS, MaterialKind, SlotId, SLOTS, STYLES } from './recipe';
+import { assignSkinAtlas, paintSkinAtlas } from './skinpaint';
 import { buildSkeleton, computeDims, Skeleton } from './skeleton';
 import { weaponClips } from './hold';
 import { withInteractions } from './interact';
@@ -161,10 +162,14 @@ function mutantGrowth(skin: string) {
 /** every part, before culling and simplification */
 export function buildRawParts(rc: CharacterRecipe, sk: Skeleton): Part[] {
   const body = buildBody(rc, sk);
+  // painted skin: atlas tiles before the clothes copy the rings
+  if (STYLES[rc.style]?.paintSkin) assignSkinAtlas(Object.values(body));
   // each slot's fit (moved, resized, turned to suit this body), if any
   const cloth = applyFits(rc, sk, buildClothing(rc, sk, body));
   // skeletons: the clothes were cut from the living body above; now strip the flesh
-  return [...Object.values(sk.dims.skull ? skeletonize(body, sk) : body), ...cloth];
+  const all = [...Object.values(sk.dims.skull ? skeletonize(body, sk) : body), ...cloth];
+  if (STYLES[rc.style]?.paintSkin) assignSkinAtlas(all);
+  return all;
 }
 
 /** geometric tolerance for ring simplification, per detail level (metres per body unit) */
@@ -385,7 +390,12 @@ export function generateCharacter(recipe: CharacterRecipe): Character {
 
   const materials = materialsFor(rc);
   const body = buildBody(rc, sk);
-  const face = paintFace(rc.face, rc.body.skin, sk.dims, body.head, rc.outfit.beard);
+  const painted = !!STYLES[rc.style]?.paintSkin;
+  const face = paintFace(rc.face, rc.body.skin, sk.dims, body.head, rc.outfit.beard, { pixel: painted, beardHidden: COVERS_HEAD.has(rc.outfit.mask.id) });
+  if (painted) {
+    assignSkinAtlas(Object.values(body));
+    materials.skin = { ...materials.skin, color: '#ffffff', texture: paintSkinAtlas(rc, Object.values(body), sk.dims), pattern: 'skinpaint' };
+  }
   // chunky pixels (PS1): each block of texels takes the colour at its centre
   const texture = STYLES[rc.style]?.pixelFace ? pixelate(face, STYLES[rc.style]!.pixelFace!) : face;
   const triangles = primitives.reduce((s, p) => s + p.mesh.indices.length / 3, 0);

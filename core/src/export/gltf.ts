@@ -208,7 +208,8 @@ export function buildGltf(ch: Exportable, opts: GltfOptions = {}): { json: any; 
     };
     // samplers: 0 = face (NEAREST, wraps around the head), 1 = smooth tiling, 2 = crisp tiling
     if (m.textured) gm.pbrMetallicRoughness.baseColorTexture = { index: addTexture('Face', encodePng(ch.texture), 0) };
-    else if (m.texture) gm.pbrMetallicRoughness.baseColorTexture = { index: addTexture(m.name, encodePng(m.texture), NEAREST_PATTERNS.has(m.pattern ?? '') ? 2 : 1) };
+    // (painted skin is an atlas: crisp, no mipmaps, so tiles never bleed into each other)
+    else if (m.texture) gm.pbrMetallicRoughness.baseColorTexture = { index: addTexture(m.name, encodePng(m.texture), m.pattern === 'skinpaint' ? 0 : NEAREST_PATTERNS.has(m.pattern ?? '') ? 2 : 1) };
     if (m.alpha !== undefined) {
       gm.alphaMode = 'BLEND';
       gm.doubleSided = true;

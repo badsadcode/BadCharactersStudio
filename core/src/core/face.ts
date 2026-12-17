@@ -36,7 +36,7 @@ export function ringPerimeter(part: Part, tag: string): number {
   return per;
 }
 
-export function paintFace(face: FaceParams, skinHex: string, d: Dims, head: Part, beard?: Garment): Texture {
+export function paintFace(face: FaceParams, skinHex: string, d: Dims, head: Part, beard?: Garment, opts: { pixel?: boolean; beardHidden?: boolean } = {}): Texture {
   const W = TEX_W;
   const H = TEX_H;
   const rgba = new Uint8Array(W * H * 4);
@@ -57,7 +57,8 @@ export function paintFace(face: FaceParams, skinHex: string, d: Dims, head: Part
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) set(x + i, y + j, c, a);
   };
   rect(0, 0, W, H, skin);
-  if (beard && beard.id !== 'none') {
+  if (opts.beardHidden) beard = undefined;
+  if (beard && beard.id !== 'none' && !opts.pixel) {
     // stubble shadow on the jaw; real beards are geometry but get a matching shadow underneath
     const bc = hexRgb(beard.color);
     const jawTop = Math.round((1 - Math.max(0.12, d.eyeLine - 0.28 * Math.min(1.2, d.faceScale * 0.9)) - 0.1) * H);
@@ -72,6 +73,7 @@ export function paintFace(face: FaceParams, skinHex: string, d: Dims, head: Part
   const row = (t: number) => (1 - t) * H; // t = fraction of head height above the chin
   const fs = d.faceScale;
   const hw = d.headHW;
+  if (opts.pixel) paintPixelHead(set, skin, W, H, cx, row, hw * pxX, d, beard);
   const eyeY = row(d.eyeLine);
   const eyeDX = Math.max(2, Math.round(0.4 * hw * pxX * d.eyeSpacing));
   const ew = Math.max(2, Math.round(0.2 * hw * pxX * fs * d.eyeSize));
@@ -248,6 +250,85 @@ export function paintFace(face: FaceParams, skinHex: string, d: Dims, head: Part
 }
 
 // ─────────────────────────────────────────────────────────── PNG encoder ──
+/**
+ * The Pixel Painted style's head: soft shading in pixels (brow, eye sockets, under the nose and
+ * jaw, the sides of the head) and the beard painted on, dithered in two tones with a few light
+ * hairs, in the shape of the chosen beard.
+ */
+function paintPixelHead(
+  set: (x: number, y: number, c: RGB, a?: number) => void,
+  skin: RGB,
+  W: number,
+  H: number,
+  cx: number,
+  row: (t: number) => number,
+  halfFace: number,
+  d: Dims,
+  beard?: Garment,
+) {
+  const shade = (k: number): RGB => [skin[0] * k, skin[1] * k, skin[2] * k].map((v) => Math.max(0, Math.min(255, Math.round(v)))) as RGB;
+  const fx = (x: number) => Math.abs(x + 0.5 - cx) / Math.max(1, halfFace);
+  const hash = (x: number, y: number) => {
+    const h = Math.sin(x * 91.7 + y * 47.3 + 3.1) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const mt = Math.max(0.12, d.eyeLine - 0.28 * Math.min(1.2, d.faceScale * 0.9));
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const t = 1 - (y + 0.5) / H; // height above the chin, 0…1
+      const f = fx(x);
+      let k = 1 + (hash(x, y) - 0.5) * 0.05;
+      if (f > 1.05) k *= 0.93; // the sides and back of the head
+      if (t < 0.06) k *= 0.9; // under the jaw
+      if (f < 0.85 && Math.abs(t - (d.eyeLine + 0.12)) < 0.025) k *= 0.93; // brow ridge shadow
+      if (f > 0.2 && f < 0.75 && Math.abs(t - (d.eyeLine - 0.06)) < 0.02) k *= 0.94; // under the eyes
+      if (f < 0.18 && Math.abs(t - (mt + 0.1)) < 0.02) k *= 0.88; // under the nose
+      if (f > 0.55 && f < 0.95 && t > mt - 0.05 && t < d.eyeLine - 0.1) k *= 0.96; // cheeks
+      set(x, y, shade(k));
+    }
+  if (!beard || beard.id === 'none') return;
+  const bc = hexRgb(beard.color);
+  const dark: RGB = bc.map((v) => Math.round(v * 0.72)) as RGB;
+  const light: RGB = bc.map((v) => Math.min(255, Math.round(v * 1.35 + 30))) as RGB;
+  const id = beard.id;
+  /** is (f, t) part of this beard? */
+  const mustache = (f: number, t: number) => f < 0.55 && t > mt + 0.015 && t < mt + 0.075 + (f > 0.4 ? -0.03 : 0);
+  const jaw = (f: number, t: number, top: number) => f < 1.25 && t < top;
+  const inBeard = (f: number, t: number): boolean => {
+    switch (id) {
+      case 'full':
+      case 'long':
+        return jaw(f, t, mt - 0.005) || (f > 0.5 && f < 1.25 && t < mt + 0.16 - (f > 1.05 ? 0 : 0.05)) || mustache(f, t);
+      case 'goatee':
+        return (f < 0.32 && t < mt - 0.01) || mustache(f, t);
+      case 'mustache':
+        return mustache(f, t);
+      case 'chinstrap':
+        return (f < 1.25 && t < 0.07) || (f > 0.95 && f < 1.25 && t < 0.4);
+      case 'vandyke':
+        return (f < 0.22 && t < mt - 0.03) || mustache(f, t);
+      case 'mutton':
+        return (f > 0.62 && f < 1.25 && t > 0.08 && t < mt + 0.18) || mustache(f, t);
+      default:
+        return false;
+    }
+  };
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const t = 1 - (y + 0.5) / H;
+      const f = fx(x);
+      const h = hash(x * 3 + 1, y * 5 + 2);
+      if (id === 'stubble') {
+        if (f < 1.2 && t < mt + 0.06 && !(f < 0.5 && Math.abs(t - mt) < 0.02)) set(x, y, dark, 0.22 + 0.18 * h);
+        continue;
+      }
+      if (!inBeard(f, t)) continue;
+      // a ragged edge: the outermost pixels are sometimes skipped
+      if (!inBeard(f + 0.12, t + 0.03) && h < 0.4) continue;
+      set(x, y, h < 0.35 ? dark : h > 0.92 ? light : bc);
+    }
+}
+
 const CRC = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {

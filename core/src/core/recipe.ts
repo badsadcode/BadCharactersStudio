@@ -12,7 +12,7 @@ import type { GarmentFit } from './fit';
 import type { GarmentCut } from './cut';
 
 // ─────────────────────────────────────────────────────────────── styles ──
-export type StyleId = 'blocky' | 'boxy' | 'chibi' | 'stylized' | 'faceted' | 'realistic' | 'heroic' | 'stocky' | 'voxel' | 'voxelslim' | 'mannequin' | 'figure' | 'brick' | 'brickslim' | 'capsule' | 'segments' | 'puppet' | 'ps1' | 'anatomical' | 'sculpted' | 'voxelart';
+export type StyleId = 'blocky' | 'boxy' | 'chibi' | 'stylized' | 'faceted' | 'realistic' | 'heroic' | 'stocky' | 'voxel' | 'voxelslim' | 'mannequin' | 'figure' | 'brick' | 'brickslim' | 'capsule' | 'segments' | 'puppet' | 'ps1' | 'anatomical' | 'sculpted' | 'voxelart' | 'pixel';
 
 export interface Style {
   label: string;
@@ -82,6 +82,8 @@ export interface Style {
   sculpt?: number;
   /** voxel art: body and clothes filled into cubes; the value is how many voxels tall the figure is at medium detail */
   voxel?: number;
+  /** the body's anatomy is painted on as pixel art (skinpaint.ts) and beards are painted into the face; needs section 'box' */
+  paintSkin?: boolean;
 }
 
 export const STYLES: Record<StyleId, Style> = {
@@ -226,6 +228,14 @@ export const STYLES: Record<StyleId, Style> = {
     headsTall: 5.4, headW: 0.42, headD: 0.44, arm: 1.15, leg: 1.1, torso: 1.06, definition: 0.5,
     legFrac: 0.55, armFrac: 0.48, neck: 0.15, hand: 1.2, foot: 1.15, roundness: 0.6, eyeLine: 0.46, faceScale: 1.4,
     shading: 'flat', voxel: 44,
+  },
+  pixel: {
+    label: 'Pixel Painted',
+    blurb: 'Tall people built from plain blocks, with the anatomy painted on in pixels: muscles, knees, knuckles, toes, a pixel face and a painted beard.',
+    headsTall: 7, headW: 0.4, headD: 0.42, arm: 1.3, leg: 1.15, torso: 1, definition: 0.4,
+    legFrac: 0.57, armFrac: 0.47, neck: 0.16, hand: 1.2, foot: 1.15, roundness: 0, eyeLine: 0.52, faceScale: 1.45,
+    // straight boxes of one thickness, shoulder to wrist and hip to ankle: the shape comes from the paint
+    section: 'box', simplify: 5, raceBlend: 0.35, shading: 'flat', uniform: true, paintSkin: true,
   },
 };
 
