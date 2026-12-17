@@ -82,7 +82,15 @@ export function monsterParts(parts: PartMap, sk: Skeleton, race: Race, seed: num
       const side = s > 0 ? 'L' : 'R';
       const hand = parts[`hand.${side}`];
       const tip = hand?.rings.find((r) => r.tag === 'tips') ?? hand?.rings[hand.rings.length - 2];
-      if (tip) {
+      // separate fingers (rig.fingers): a claw on each fingertip, moving with it
+      const fingers = Object.entries(parts).filter(([k]) => k.startsWith(`finger.${side}.`));
+      if (fingers.length) {
+        for (const [k, f] of fingers) {
+          const r = f.rings[f.rings.length - 2];
+          const b = add(r.c, scale(r.d, r.b * 0.2));
+          parts[`claw.${k}`] = path('claw', 'tusk', [b, add(b, add(scale(r.d, 0.03 * u), scale(r.q, -0.008 * u))), add(b, add(scale(r.d, 0.05 * u), scale(r.q, -0.02 * u)))], [0.006 * u, 0.004 * u, 0.0008 * u], r.w, 2.2);
+        }
+      } else if (tip) {
         const dir = tip.d;
         for (let i = 0; i < 4; i++) {
           const off = scale(tip.p, ((i - 1.5) / 1.5) * tip.a * 0.75);

@@ -3,6 +3,7 @@
  * thumbs, legs with feet. Each part is a loft whose rings overlap their neighbours, so at rest
  * nothing shows a gap, and whose weights blend across joints, so in motion nothing tears.
  */
+import { fingerParts } from './fingers';
 import { Part, ring, Ring, Weights } from './loft';
 import { bodySpec } from './shell';
 import { Rng, subSeed } from './rng';
@@ -303,7 +304,8 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       ],
     };
 
-    // mitten hand — fingers would triple the triangle count for very little in a low-poly game
+    // a mitten hand by default; with rig.fingers, a palm and separate fingers (fingers.ts)
+    const fingers = rc.rig?.fingers ?? 0;
     const hl = d.handLen;
     const hw = D.handHW;
     const ht = D.handHT;
@@ -314,15 +316,23 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       material: 'skin',
       capStart: true,
       capEnd: true,
-      rings: [
-        Hd(-0.02, D.wristR * 0.92, D.wristR * 0.75, 'wrist'),
-        Hd(0.16, hw * 0.9, ht * 1.1, 'palm'),
-        Hd(0.46, hw, ht, 'knuckles'),
-        Hd(0.76, hw * 0.94, ht * 0.82, 'fingers'),
-        Hd(0.95, hw * 0.74, ht * 0.62, 'tips'),
-        Hd(1.0, hw * 0.4, ht * 0.32, 'end'),
-      ],
+      rings: fingers > 0
+        ? [
+            Hd(-0.02, D.wristR * 0.92, D.wristR * 0.75, 'wrist'),
+            Hd(0.16, hw * 0.9, ht * 1.1, 'palm'),
+            Hd(0.42, hw, ht, 'knuckles'),
+            Hd(0.5, hw * 0.92, ht * 0.8, 'end'),
+          ]
+        : [
+            Hd(-0.02, D.wristR * 0.92, D.wristR * 0.75, 'wrist'),
+            Hd(0.16, hw * 0.9, ht * 1.1, 'palm'),
+            Hd(0.46, hw, ht, 'knuckles'),
+            Hd(0.76, hw * 0.94, ht * 0.82, 'fingers'),
+            Hd(0.95, hw * 0.74, ht * 0.62, 'tips'),
+            Hd(1.0, hw * 0.4, ht * 0.32, 'end'),
+          ],
     };
+    if (fingers > 0) Object.assign(parts, fingerParts(sk, s, fingers, hw, ht, n, (pairs) => W(...pairs)));
 
     // thumb: from the side of the palm, pointing forward and along the arm
     const TH = `${side}ThumbProximal`;
@@ -337,7 +347,14 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       material: 'skin',
       capStart: true,
       capEnd: true,
-      rings: [Tm(-0.35, tr * 0.9, W([HA, 1])), Tm(0.05, tr, W([HA, 0.4], [TH, 0.6])), Tm(0.6, tr * 0.88, W([TH, 1])), Tm(0.95, tr * 0.62, W([TH, 1])), Tm(1.02, tr * 0.3, W([TH, 1]))],
+      rings: fingers > 0
+        ? (() => {
+            // with fingers the thumb bends at all three joints
+            const T2 = `${side}ThumbIntermediate`;
+            const T3 = `${side}ThumbDistal`;
+            return [Tm(-0.35, tr * 0.9, W([HA, 1])), Tm(0.05, tr, W([HA, 0.4], [TH, 0.6])), Tm(0.3, tr * 0.95, W([TH, 1])), Tm(0.45, tr * 0.9, W([TH, 0.5], [T2, 0.5])), Tm(0.62, tr * 0.86, W([T2, 1])), Tm(0.75, tr * 0.8, W([T2, 0.5], [T3, 0.5])), Tm(0.95, tr * 0.62, W([T3, 1])), Tm(1.02, tr * 0.3, W([T3, 1]))];
+          })()
+        : [Tm(-0.35, tr * 0.9, W([HA, 1])), Tm(0.05, tr, W([HA, 0.4], [TH, 0.6])), Tm(0.6, tr * 0.88, W([TH, 1])), Tm(0.95, tr * 0.62, W([TH, 1])), Tm(1.02, tr * 0.3, W([TH, 1]))],
     };
   }
   if (d.mutant) {

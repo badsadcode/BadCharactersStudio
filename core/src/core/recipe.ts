@@ -1047,7 +1047,8 @@ export interface CharacterRecipe {
   body: BodyParams;
   face: FaceParams;
   outfit: Record<SlotId, Garment>;
-  rig: { restPose: 'T' | 'A' };
+  /** fingers: how many besides the thumb, each with its own bones; 0 or unset = the stiff mitten of the 25-bone rig */
+  rig: { restPose: 'T' | 'A'; fingers?: number };
   mesh: {
     detail: 'low' | 'medium' | 'high';
     shading: 'smooth' | 'flat';

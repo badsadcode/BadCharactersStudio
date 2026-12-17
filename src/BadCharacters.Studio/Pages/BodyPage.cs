@@ -22,6 +22,20 @@ public sealed class BodyPage(StudioContext ctx) : StudioPage(ctx)
         Number("Leg length", "body.legLength", -1, 1, sign: true);
         Number("Roundness", "body.roundness", 0, 1);
 
+        H2("Hands");
+        // the number of fingers besides the thumb; any of them adds finger bones to the rig
+        (int Fingers, string Label, string Tip)[] hands =
+        [
+            (0, "Mitten", "One block with a thumb: the 25-bone rig, as always"),
+            (1, "Mitten that bends", "Still a mitten, with joints, so it can grip and make a fist (35 bones)"),
+            (2, "2 fingers + thumb", "A chunky cartoon hand (41 bones)"),
+            (3, "3 fingers + thumb", "The classic cartoon hand (47 bones)"),
+            (4, "4 fingers + thumb", "A full hand (53 bones)"),
+        ];
+        Chips(hands.Select(h => (h.Fingers.ToString(), h.Label, (string?)h.Tip)), () => ((int)Doc.GetNumber("rig.fingers")).ToString(),
+            id => Doc.Set("rig.fingers", id == "0" ? null : JsonValue.Create(int.Parse(id))));
+        Note("Hands with joints curl in every animation: they grip tools, make fists, point and wave. Unity, Godot and Unreal map the finger bones on their own.");
+
         H2("Skin");
         var skins = new WrapPanel();
         var swatches = new List<(string Color, Button Button)>();

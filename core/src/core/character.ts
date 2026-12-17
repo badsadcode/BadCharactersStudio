@@ -20,6 +20,7 @@ import { withInteractions } from './interact';
 import { spreadClips } from './spread';
 import { plantStationaryFeet } from './ik';
 import { climbContact, flatFeet, headRoom, levelPelvis } from './level';
+import { shapeHands, withoutFingers } from './fingers';
 import { twistClips } from './twist';
 import { idleFloor, torsoProfile } from './torso';
 import { SCULPTED, sculptBody, voxelize } from './sculpt';
@@ -394,31 +395,40 @@ export function generateCharacter(recipe: CharacterRecipe): Character {
   // arm room: tool and fighting clips keep the arms out of the body as it really is (measured from
   // the mesh, clothes included); off = the clips as they were
   const torso = rc.mesh.armRoom !== false ? torsoProfile(sk, primitives.map((p) => p.mesh)) : undefined;
-  const baseClips = buildClips(sk, { rightHandProp: rc.outfit.prop?.id });
-  if (torso) idleFloor(sk, torso, baseClips.find((c) => c.name === 'Idle')!);
-  let clips = withInteractions(sk, baseClips, torso);
-  // the legs swing from a level pelvis: no stiff whole-body rocking round the middle
-  clips = levelPelvis(sk, clips);
-  // climbing hands on the same wall as the feet
-  clips = climbContact(sk, clips);
-  // hands never inside the head (drinking, eating, a fist at the chin, on chibis and big heads)
-  clips = headRoom(sk, clips);
-  // arm / leg spread: hanging limbs swing out so they don't pass through wide bodies (0 = as built)
-  clips = spreadClips(sk, clips, SPREAD.arms * sv(rc.body.shape, 'armSpread'), SPREAD.legs * sv(rc.body.shape, 'legSpread'));
-  // hips and torso turn toward the hands in work / fighting clips (hands and feet stay put); off = as they were
-  if (rc.mesh.bodyTwist !== false) clips = twistClips(sk, clips, torso);
-  // a foot on the floor stands flat on it, never on its edge
-  clips = flatFeet(sk, clips);
-  // feet that should stay put stay put (no sliding while the hips sway); off = the clips as they were
-  if (rc.mesh.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
+  const full = sk;
   const weapon = recipe.weapon ? buildWeapon(recipe.weapon) : undefined;
-  if (weapon) {
-    // the weapon's own aim / ready clips replace the generic ones (same names) or join them
-    const wc = weaponClips(sk, clips, weapon.hold);
-    const names = new Set(wc.map((c) => c.name));
-    const rest = clips.filter((c) => !names.has(c.name) && c.name !== 'RestPose');
-    clips = [...rest, ...wc, ...clips.filter((c) => c.name === 'RestPose')];
+  // the clip passes run on the skeleton without its finger bones: those are leaves nothing
+  // depends on, and with them every sampled pose would cost twice as much for nothing
+  let clips: Clip[];
+  {
+    const sk = withoutFingers(full);
+    const baseClips = buildClips(sk, { rightHandProp: rc.outfit.prop?.id });
+    if (torso) idleFloor(sk, torso, baseClips.find((c) => c.name === 'Idle')!);
+    clips = withInteractions(sk, baseClips, torso);
+    // the legs swing from a level pelvis: no stiff whole-body rocking round the middle
+    clips = levelPelvis(sk, clips);
+    // climbing hands on the same wall as the feet
+    clips = climbContact(sk, clips);
+    // hands never inside the head (drinking, eating, a fist at the chin, on chibis and big heads)
+    clips = headRoom(sk, clips);
+    // arm / leg spread: hanging limbs swing out so they don't pass through wide bodies (0 = as built)
+    clips = spreadClips(sk, clips, SPREAD.arms * sv(rc.body.shape, 'armSpread'), SPREAD.legs * sv(rc.body.shape, 'legSpread'));
+    // hips and torso turn toward the hands in work / fighting clips (hands and feet stay put); off = as they were
+    if (rc.mesh.bodyTwist !== false) clips = twistClips(sk, clips, torso);
+    // a foot on the floor stands flat on it, never on its edge
+    clips = flatFeet(sk, clips);
+    // feet that should stay put stay put (no sliding while the hips sway); off = the clips as they were
+    if (rc.mesh.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
+    if (weapon) {
+      // the weapon's own aim / ready clips replace the generic ones (same names) or join them
+      const wc = weaponClips(sk, clips, weapon.hold);
+      const names = new Set(wc.map((c) => c.name));
+      const rest = clips.filter((c) => !names.has(c.name) && c.name !== 'RestPose');
+      clips = [...rest, ...wc, ...clips.filter((c) => c.name === 'RestPose')];
+    }
   }
+  // with finger bones: fists, grips, points and open hands to fit each clip
+  clips = shapeHands(full, clips);
   if (rc.mesh.upperLayers) {
     // upper-body layers: the same motion, spine and up only, to play over any walk or run
     const byName = new Map(clips.map((c) => [c.name, c]));

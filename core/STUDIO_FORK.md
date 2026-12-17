@@ -75,6 +75,13 @@ having upstream, port it over deliberately, as a separate change in that repo.
 - **Rigging split for the Studio** (`prepareRig` + `writeRig` in `src/rigger/rig.ts`): rigging once
   and writing one clip at a time makes previews fast. `rigModel` still does both and gives the same
   file. `MARKER_LINKS` (the lines between markers) moved to `src/rigger/markers.ts`.
+- **Fingers** (`src/core/fingers.ts`, `rig.fingers` in the recipe): an opt-in hand type. 0 (the
+  default) is the mitten and the 25-bone rig, unchanged. 1 to 4 fingers besides the thumb add
+  finger bones named like Unity's HumanBodyBones, after the first 25: the thumb's two missing
+  joints plus three per finger (35 / 41 / 47 / 53 bones). Generated hands get a palm and finger
+  shapes. Gloves and claws follow the fingers. Every clip shapes the hands by name: relaxed,
+  open, grip, fist, point. The clip passes run on the skeleton without its fingers
+  (`withoutFingers`: they're leaves), so fingers cost no generation time. Tests: `tests/fingers.test.ts`.
 
 ## Brought over from upstream
 

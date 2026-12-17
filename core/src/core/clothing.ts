@@ -365,6 +365,10 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
       out.push(shell(`hands.hand.${s}`, hand, 0, hand.rings.length - 1, { material: mat('hands'), inflate: inf, capStart: true, capEnd: true }));
       const th = body[`thumb.${s}`];
       out.push(shell(`hands.thumb.${s}`, th, 0, th.rings.length - 1, { material: mat('hands'), inflate: inf, capStart: true, capEnd: true }));
+      // separate fingers (rig.fingers) get a glove finger each
+      for (const [key, f] of Object.entries(body)) {
+        if (key.startsWith(`finger.${s}.`)) out.push(shell(`hands.${key}`, f, 0, f.rings.length - 1, { material: mat('hands'), inflate: inf, capStart: true, capEnd: true }));
+      }
       const arm = body[`arm.${s}`];
       const from = h === 'gauntlets' ? K(arm, 'forearm', -0.3) : K(arm, 'wristUp', -0.2);
       out.push(shell(`hands.cuff.${s}`, arm, from, arm.rings.length - 1, { material: mat('hands'), inflate: h === 'gauntlets' ? 5 * e : 4 * e, flare: h === 'gauntlets' ? -2 * e : 0, cuffStart: true, capEnd: true, nBoost: h === 'gauntlets' ? 2 : 0 }));

@@ -38,7 +38,7 @@ export function skeletonize(body: PartMap, sk: Skeleton): PartMap {
     if (p.name === 'arm') out[k] = thin(p, (r) => ARM[r.tag ?? ''] ?? [0.4, 0.4]);
     else if (p.name === 'leg') out[k] = thin(p, (r) => LEG[r.tag ?? ''] ?? [0.4, 0.4]);
     else if (p.name === 'hand') out[k] = thin(p, () => [0.7, 0.45]);
-    else if (p.name === 'thumb') out[k] = thin(p, () => [0.6, 0.6]);
+    else if (p.name === 'thumb' || p.name === 'finger') out[k] = thin(p, () => [0.6, 0.6]);
     else if (p.name === 'foot') out[k] = thin(p, () => [0.72, 0.62]);
     // the neck: vertebrae, alternately knobbly and thin
     else if (p.name === 'neck') out[k] = thin(p, (_r, i) => (i % 2 ? [0.42, 0.42] : [0.55, 0.55]));

@@ -7,6 +7,7 @@
  *  - every bone's rest rotation is identity; bones are pure translations from their parent
  *  - bone names are Unity HumanBodyBones names, so humanoid auto-mapping works out of the box
  */
+import { addFingerBones } from './fingers';
 import { add, clamp, lerp, norm, scale, V3 } from './math';
 import { CharacterRecipe, STYLES } from './recipe';
 import { EarShape, RACES, sv } from './races';
@@ -294,6 +295,9 @@ export function buildSkeleton(rc: CharacterRecipe): Skeleton {
     add_(`${side}Foot` as BoneName, `${side}LowerLeg` as BoneName, [x, d.ankleY, 0]);
     add_(`${side}Toes` as BoneName, `${side}Foot` as BoneName, [x, d.ankleY * 0.35, d.footLen * 0.52]);
   }
+
+  // finger bones (only with rig.fingers): after all the others, so those keep their indices
+  addFingerBones({ bones, index, dims: d, sockets: [] }, rc.rig?.fingers ?? 0);
 
   const sockets: Socket[] = [
     { name: 'Socket_HeadTop', bone: 'Head', world: [0, d.H, 0] },
