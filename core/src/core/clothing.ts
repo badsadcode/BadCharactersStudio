@@ -14,7 +14,7 @@ import { add, clamp, lerp, norm, qRotate, Quat, scale, sub, V3 } from './math';
 import { buildClips, worldPose } from './anim';
 import type { PartMap } from './body';
 import { limbFrame, weightsOf } from './body';
-import type { CharacterRecipe, SlotId } from './recipe';
+import { COVERS_HEAD, type CharacterRecipe, type SlotId } from './recipe';
 import type { Skeleton } from './skeleton';
 import { Rng, subSeed } from './rng';
 import { buildProps } from './props';
@@ -26,6 +26,8 @@ import { applyCuts } from './cut';
 import { buildMedieval } from './medieval';
 import { buildCivilian } from './civilian';
 import { buildAccessories } from './accessories';
+import { buildZone } from './zone';
+import { buildStreet } from './streetwear';
 
 const X: V3 = [1, 0, 0];
 const Z: V3 = [0, 0, 1];
@@ -195,6 +197,77 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
     }
   };
 
+  /**
+   * Coat tails that hang (trench, duster, greatcoat). Two panels, one per leg so walking never
+   * pushes a leg through the cloth, but shaped like a coat rather than two tubes: each panel runs
+   * from the middle (where it overlaps the other, like a coat's front edges) to just outside its
+   * leg, starts as wide and deep as the hips, and from there hangs straight down. It only grows
+   * where something worn on the leg (or the leg itself, splayed) would poke through. `flare` adds a
+   * little A-line toward the hem.
+   */
+  const coatTails = (name: string, material: string, lengthY: number, inflate: number, flare: number) => {
+    const hip = sampleRing(torso.rings, K(torso, 'hip'));
+    const top = d.hipY + 0.06 * d.u;
+    const steps = 7;
+    const legSpan = d.hipY - d.kneeY;
+    const clear = 0.4 * inflate + 0.006 * d.u;
+    const overlap = 0.014 * d.u;
+    for (const sd of sides) {
+      const s = sd === 'L' ? 1 : -1;
+      const UL = s > 0 ? 'LeftUpperLeg' : 'RightUpperLeg';
+      const inner: V3[] = [];
+      const take = (p: Part) => {
+        for (const r of p.rings)
+          for (let k = 0; k < 16; k++) {
+            const [px, py] = ringPoint(r, (k / 16) * Math.PI * 2);
+            inner.push(add(r.c, add(scale(r.p, px), scale(r.q, py))));
+          }
+      };
+      take(body[`leg.${sd}`]);
+      for (const g of out) if (new RegExp(`^(bottom|legs|feet)\\..*\\.${sd}$`).test(g.name)) take(g);
+      // flat-ish panels (a coat's front and back), so the corners don't have to grow to hold the leg
+      const n = 3.6;
+      // the hips, as worn: outside edge, front and back
+      let xo = hip.c[0] * s + hip.a + inflate;
+      let zf = hip.c[2] + hip.b + (hip.fb ?? 0) * 0.6 + inflate;
+      let zb = hip.c[2] - hip.b - inflate;
+      const rings: Ring[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = lerp(top, lengthY, t);
+        const band = (Math.abs(top - lengthY) / steps) * 0.6;
+        for (const P of inner)
+          if (Math.abs(P[1] - y) <= band) {
+            xo = Math.max(xo, P[0] * s + clear);
+            zf = Math.max(zf, P[2] + clear);
+            zb = Math.min(zb, P[2] - clear);
+          }
+        const fl = flare * t * t;
+        const xi = -overlap;
+        let a = (xo + fl - xi) / 2;
+        let b = (zf - zb) / 2 + fl * 0.4;
+        const c: V3 = [s * (xo + fl + xi) / 2, y, (zf + zb) / 2];
+        // the superellipse cuts its corners: grow until every point near this height is inside
+        let k = 1;
+        for (const P of inner) if (Math.abs(P[1] - y) <= band) k = Math.max(k, (Math.abs((P[0] - c[0]) / (a - inflate * 0.5)) ** n + Math.abs((P[2] - c[2]) / (b - inflate * 0.5)) ** n) ** (1 / n));
+        a *= k;
+        b *= k;
+        rings.push(ring(c, X, Z, a, b, n, hip.w));
+      }
+      const hem = rings[rings.length - 1];
+      rings.push({ ...hem, a: hem.a - inflate * 0.8, b: hem.b - inflate * 0.8 });
+      out.push({
+        name: `${name}.${sd}`,
+        material,
+        rings,
+        vertexWeights: (_i, _xn, _yn, r): Weights => {
+          const k = clamp((top - r.c[1]) / (0.7 * legSpan)) * 0.85;
+          return mergeWeights(W(['Hips', 1]), W([UL, 1]), k);
+        },
+      });
+    }
+  };
+
   /** sole slab under a foot */
   const soles = (slot: SlotId, thick: number, inflate: number) => {
     for (const s of sides) {
@@ -273,14 +346,15 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
     tails('top.tail', mat('top'), d.ankleY * 1.35, 3 * e, 0.05 * d.u);
     band('top.sash', mat('top', true), torso, K(torso, 'waist'), 0.06, 4 * e);
   } else if (t === 'trench' || t === 'duster' || t === 'greatcoat') {
-    // coats with split tails (see tails): trench to below the knee, duster and greatcoat to mid-calf
+    // long coats that hang straight from the hips (see coatTails): trench to below the knee,
+    // duster and greatcoat to mid-calf. Wide lapels, buttons, shoulder straps, a belt, pockets.
     const heavy = t === 'greatcoat';
-    shirtBody('top', 'hip', -0.25, 'neckBase', -0.1, (heavy ? 5 : 4) * e);
-    sleeves('top', 'wrist', -0.1, (heavy ? 5 : 4) * e, e * 2);
-    const hemY = t === 'trench' ? d.kneeY - 0.15 * (d.kneeY - d.ankleY) : d.kneeY - 0.5 * (d.kneeY - d.ankleY);
-    tails('top.tail', mat('top'), hemY, (heavy ? 5 : 4) * e, (t === 'duster' ? 0.07 : 0.045) * d.u);
-    band('top.collar', mat('top', true), torso, K(torso, 'shoulderTop', 0.2), 0.22, (heavy ? 6 : 5) * e);
-    if (t !== 'duster') band('top.belt', mat('top', true), torso, K(torso, 'waist'), 0.07, (heavy ? 6 : 5) * e);
+    const inf = (heavy ? 5 : 4) * e;
+    shirtBody('top', 'hip', -0.25, 'neckBase', -0.1, inf, { nBoost: 0.3 });
+    sleeves('top', 'wrist', -0.1, inf, e * 1.5);
+    const hemY = t === 'trench' ? d.kneeY - 0.3 * (d.kneeY - d.ankleY) : d.kneeY - 0.55 * (d.kneeY - d.ankleY);
+    coatTails('top.tail', mat('top'), hemY, inf, (t === 'duster' ? 0.03 : 0.012) * d.u);
+    // lapels, buttons, straps, belt and pockets: streetwear.ts
   } else if (t === 'dress') {
     // sleeveless bodice and a skirt to just below the knee, a sash at the waist (accent)
     shirtBody('top', 'hip', -0.15, 'shoulderTop', 0.1, 2.5 * e);
@@ -603,6 +677,8 @@ export function buildClothing(rc: CharacterRecipe, sk: Skeleton, body: PartMap):
   buildCostume({ rc, sk, body, out, e });
   buildMedieval({ rc, sk, body, out, e });
   buildCivilian({ rc, sk, body, out, e });
+  buildZone({ rc, sk, body, out, e });
+  buildStreet({ rc, sk, body, out, e });
   // last: pendants and straps sit on top of whatever was built before them
   buildAccessories({ rc, sk, body, out, e });
 
@@ -694,7 +770,7 @@ export function mouthLine(d: Skeleton['dims']) {
 
 function buildHair(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weights, hatted: boolean, at: RingAt): Part[] {
   const id = rc.outfit.hair.id;
-  if (id === 'none') return [];
+  if (id === 'none' || COVERS_HEAD.has(rc.outfit.mask.id)) return [];
   const m = 'hair';
   const hh = d.headH;
   const r = new Rng(subSeed(rc.seed, 'hair'));
@@ -703,14 +779,29 @@ function buildHair(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weig
   const top = at(0.95);
   const back = at(0.6);
   const Y0 = d.chinY;
-  if (!hatted) out.push(shell('hair.cap', head, headK(0.74), headK(1), { material: m, inflate: th, capEnd: true, cuffStart: true, nBoost: 1 }));
-  // back block, from crown down to the nape (or the shoulders for long hair)
-  const lowT = id === 'long' ? -0.25 : 0.4;
+  // close crops: only a thin layer over the scalp (the undercut adds a long top)
+  if (id === 'buzz' || id === 'undercut') {
+    if (!hatted) out.push(shell('hair.cap', head, headK(0.6), headK(1), { material: m, inflate: 0.014 * hh, capEnd: true, cuffStart: true, nBoost: 0.6 }));
+    if (id === 'undercut' && !hatted) {
+      // the long top, swept back and a little to one side, standing above the crop
+      out.push(shell('hair.top', head, headK(0.86), headK(1), { material: m, inflate: 0.09 * hh, capEnd: true, cuffStart: true, nBoost: 1 }));
+      out.push(box('hair.quiff', m, [top.a * 0.15, Y0 + hh + 0.06 * hh, top.b * 0.45], [top.a * 0.6, 0.07 * hh, top.b * 0.35], w, 3));
+    }
+    return out;
+  }
+  // big rounded volume all over: the afro and its curly cousins
+  if (id === 'afro') {
+    out.push(shell('hair.cap', head, headK(0.52), headK(1), { material: m, inflate: hatted ? th : 0.24 * hh, capEnd: true, cuffStart: true, nBoost: -0.6, flare: hatted ? 0 : -0.05 * hh }));
+    return out;
+  }
+  if (!hatted) out.push(shell('hair.cap', head, headK(0.74), headK(1), { material: m, inflate: id === 'slick' ? th * 0.7 : th, capEnd: true, cuffStart: true, nBoost: 1 }));
+  // back block, from crown down to the nape (or the shoulders for long hair, the jaw for a bob)
+  const lowT = id === 'long' ? -0.25 : id === 'bob' ? 0.12 : 0.4;
   const backZ = -(back.b + th * 0.5);
   out.push(box('hair.back', m, [0, Y0 + ((0.86 + lowT) / 2) * hh, backZ], [back.a + th * 0.6, ((0.86 - lowT) / 2) * hh, th * 0.9], w));
   // sideburns / side panels
   for (const s of [1, -1]) {
-    const sideLow = id === 'long' ? -0.15 : 0.45;
+    const sideLow = id === 'long' ? -0.15 : id === 'bob' ? 0.12 : 0.45;
     out.push(box(`hair.side.${s}`, m, [s * (back.a + th * 0.25), Y0 + ((0.84 + sideLow) / 2) * hh, -back.b * 0.4], [th * 0.45, ((0.84 - sideLow) / 2) * hh, back.b * 0.6], w));
   }
   if (hatted) return out;
@@ -734,6 +825,29 @@ function buildHair(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weig
       const hgt = (0.16 + 0.06 * Math.sin(i * 1.7)) * hh;
       out.push(box(`hair.mohawk.${i}`, m, [0, Y0 + hh + hgt / 2, z], [0.07 * hh, hgt / 2 + th, top.b * 0.18], w));
     }
+  } else if (id === 'sidepart') {
+    // a neat side parting: the hair swept over from a part on the left, a sharp edge at the front
+    out.push(box('hair.sweep', m, [-top.a * 0.12, Y0 + hh + th * 0.6, top.b * 0.1], [top.a * 0.78, th * 0.9, top.b * 0.8], w, 4));
+    out.push(box('hair.front', m, [-top.a * 0.1, Y0 + 0.93 * hh, top.b * 0.84], [top.a * 0.72, 0.06 * hh, 0.06 * hh], w, 4));
+  } else if (id === 'bob') {
+    // a blunt fringe straight across, and the volume rounding out at the jaw
+    out.push(box('hair.fringe', m, [0, Y0 + 0.86 * hh, top.b * 0.86], [top.a * 0.92, 0.09 * hh, 0.06 * hh], w, 4));
+    for (const s of [1, -1]) out.push(box(`hair.flip.${s}`, m, [s * (back.a + th * 0.5), Y0 + 0.2 * hh, -back.b * 0.15], [th * 0.8, 0.08 * hh, back.b * 0.75], w, 3));
+  } else if (id === 'curly') {
+    // a cap of tight curls: lots of small round blobs over the top, sides and back
+    for (let i = 0; i < 22; i++) {
+      const ang = r.range(0, Math.PI * 2);
+      const t = r.range(0.62, 1);
+      const ring = at(Math.min(0.98, t));
+      const sz = r.range(0.06, 0.09) * hh;
+      const up = t > 0.93;
+      const p: V3 = up ? [r.range(-0.8, 0.8) * top.a, Y0 + hh + th * 0.8, r.range(-0.8, 0.8) * top.b] : [Math.cos(ang) * (ring.a + th * 0.6), Y0 + t * hh, Math.sin(ang) * (ring.b + th * 0.6) - (Math.sin(ang) > 0.6 && t < 0.8 ? 1 : 0) * 0.2 * ring.b];
+      if (!up && Math.sin(ang) > 0.55 && t < 0.86) continue; // keep the face clear
+      out.push(box(`hair.curl.${i}`, m, p, [sz, sz, sz], w, 2.2));
+    }
+  } else if (id === 'slick') {
+    // slicked back: smooth, flat, a raised ridge running back from the forehead
+    out.push(box('hair.ridge', m, [0, Y0 + hh + th * 0.5, top.b * 0.2], [top.a * 0.5, th * 0.6, top.b * 0.75], w, 3));
   } else if (id === 'bun') {
     out.push(box('hair.bun', m, [0, Y0 + hh + th + 0.08 * hh, -top.b * 0.35], [0.14 * hh, 0.1 * hh, 0.14 * hh], w, 3));
   } else if (id === 'long') {
@@ -746,7 +860,7 @@ function buildHair(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weig
 }
 
 function buildBeard(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Weights, at: RingAt): Part[] {
-  const id = rc.outfit.beard.id;
+  const id = COVERS_HEAD.has(rc.outfit.mask.id) ? 'none' : rc.outfit.beard.id;
   if (id === 'none' || id === 'stubble') return []; // stubble is painted into the face texture
   const m = 'beard';
   const hh = d.headH;
@@ -756,12 +870,27 @@ function buildBeard(rc: CharacterRecipe, d: Skeleton['dims'], head: Part, w: Wei
   const front = at(mt);
   const th = 0.05 * hh;
   const fz = front.b + (front.fb ?? 0);
-  // mustache sits just above the mouth line
-  out.push(box('beard.mustache', m, [0, Y0 + (mt + 0.065) * hh, fz + th * 0.4], [front.a * 0.48, 0.04 * hh, th * 0.6], w));
+  // mustache sits just above the mouth line (not on a chinstrap)
+  if (id !== 'chinstrap') out.push(box('beard.mustache', m, [0, Y0 + (mt + 0.065) * hh, fz + th * 0.4], [front.a * 0.48, 0.04 * hh, th * 0.6], w));
   if (id === 'full') {
     out.push(shell('beard.jaw', head, 0, headK(mt - 0.03), { material: m, inflate: th, capStart: true, cuffEnd: true, nBoost: 1.5 }));
     out.push(box('beard.chin', m, [0, Y0 - 0.06 * hh, front.b * 0.45], [front.a * 0.82, 0.08 * hh, front.b * 0.6], w));
     for (const s of [1, -1]) out.push(box(`beard.cheek.${s}`, m, [s * (front.a + th * 0.2), Y0 + (mt + 0.08) * hh, front.b * 0.2], [th * 0.45, 0.12 * hh, front.b * 0.6], w));
+  } else if (id === 'long') {
+    // a full beard that keeps going: down over the throat to the chest
+    out.push(shell('beard.jaw', head, 0, headK(mt - 0.03), { material: m, inflate: th, capStart: true, cuffEnd: true, nBoost: 1.5 }));
+    for (const s of [1, -1]) out.push(box(`beard.cheek.${s}`, m, [s * (front.a + th * 0.2), Y0 + (mt + 0.08) * hh, front.b * 0.2], [th * 0.45, 0.12 * hh, front.b * 0.6], w));
+    out.push(box('beard.chin', m, [0, Y0 - 0.12 * hh, front.b * 0.5], [front.a * 0.78, 0.14 * hh, front.b * 0.55], w, 3));
+    out.push(box('beard.tip', m, [0, Y0 - 0.34 * hh, front.b * 0.6], [front.a * 0.5, 0.12 * hh, front.b * 0.4], w, 3));
+  } else if (id === 'chinstrap') {
+    // a thin line of beard along the jaw from ear to ear, no mustache
+    out.push(shell('beard.jaw', head, 0, headK(0.12), { material: m, inflate: th * 0.5, capStart: true, cuffEnd: true, nBoost: 1.5 }));
+    for (const s of [1, -1]) out.push(box(`beard.strap.${s}`, m, [s * (front.a + th * 0.15), Y0 + 0.28 * hh, front.b * 0.05], [th * 0.35, 0.18 * hh, front.b * 0.2], w));
+  } else if (id === 'vandyke') {
+    out.push(box('beard.goatee', m, [0, Y0 + (mt - 0.14) * hh, fz + th * 0.1], [front.a * 0.22, 0.12 * hh, th * 0.7], w, 3));
+  } else if (id === 'mutton') {
+    // mutton chops: big sideburns down the cheeks that join the mustache, a bare chin
+    for (const s of [1, -1]) out.push(box(`beard.chop.${s}`, m, [s * (front.a * 0.85 + th * 0.2), Y0 + (mt + 0.02) * hh, front.b * 0.35], [front.a * 0.28, 0.2 * hh, front.b * 0.6], w, 3));
   } else if (id === 'goatee') {
     out.push(box('beard.goatee', m, [0, Y0 + (mt - 0.1) * hh, fz + th * 0.2], [front.a * 0.3, 0.09 * hh, th * 0.7], w));
   }

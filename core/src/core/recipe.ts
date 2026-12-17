@@ -234,7 +234,9 @@ export type SlotId = 'hair' | 'beard' | 'head' | 'mask' | 'top' | 'bottom' | 'le
 export const SLOTS: SlotId[] = ['hair', 'beard', 'head', 'mask', 'top', 'bottom', 'legs', 'feet', 'hands', 'armor', 'belt', 'gear', 'back', 'neck', 'prop'];
 
 /** face gear that covers the nose (the modelled nose is skipped under it) */
-export const COVERS_NOSE = new Set(['gasmask', 'respirator', 'shemagh', 'bandanamask', 'wraps']);
+export const COVERS_NOSE = new Set(['gasmask', 'respirator', 'shemagh', 'bandanamask', 'wraps', 'gp5', 'balaclava']);
+/** masks that cover the whole head: no hair, no beard, no ears outside them */
+export const COVERS_HEAD = new Set(['gp5', 'balaclava']);
 
 export type MaterialKind = 'cloth' | 'leather' | 'metal' | 'plastic' | 'rubber';
 
@@ -250,6 +252,15 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     mohawk: { label: 'Mohawk', kind: 'cloth' },
     bun: { label: 'Top knot', kind: 'cloth' },
     ponytail: { label: 'Ponytail', kind: 'cloth' },
+    buzz: { label: 'Buzz cut', kind: 'cloth' },
+    undercut: { label: 'Undercut (long top)', kind: 'cloth' },
+    sidepart: { label: 'Side parting', kind: 'cloth' },
+    slick: { label: 'Slicked back', kind: 'cloth' },
+    bob: { label: 'Bob', kind: 'cloth' },
+    curly: { label: 'Curly', kind: 'cloth' },
+    afro: { label: 'Afro', kind: 'cloth' },
+    braids: { label: 'Two braids', kind: 'cloth' },
+    dreads: { label: 'Dreadlocks', kind: 'cloth' },
   },
   beard: {
     none: { label: 'Clean (none)', kind: 'cloth' },
@@ -257,6 +268,10 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     full: { label: 'Full beard', kind: 'cloth' },
     goatee: { label: 'Goatee', kind: 'cloth' },
     mustache: { label: 'Mustache', kind: 'cloth' },
+    long: { label: 'Long beard', kind: 'cloth' },
+    chinstrap: { label: 'Chinstrap', kind: 'cloth' },
+    vandyke: { label: 'Van Dyke', kind: 'cloth' },
+    mutton: { label: 'Mutton chops', kind: 'cloth' },
   },
   head: {
     none: { label: 'Bald (none)', kind: 'cloth' },
@@ -310,6 +325,8 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     divemask: { label: 'Dive mask + snorkel', kind: 'rubber' },
     eyepatch: { label: 'Eye patch', kind: 'leather' },
     wraps: { label: 'Mummy wraps (head)', kind: 'cloth' },
+    gp5: { label: 'Full gas mask (rubber hood)', kind: 'rubber', colors: ['#4a5240', '#3a3f36', '#5b5e55', '#2f3229'] },
+    balaclava: { label: 'Balaclava', kind: 'cloth', colors: ['#1f1f1f', '#2f3a2a', '#3b3b3b', '#4a4034'] },
     glasses: { label: 'Glasses', kind: 'metal', colors: ['#2a2a2a', '#c9a74a', '#6b4a2a', '#8a8f96', '#1a1a1a'] },
     sunglasses: { label: 'Sunglasses', kind: 'plastic', colors: ['#141414', '#2a2a2a', '#5a3a22', '#c9a74a'] },
     monocle: { label: 'Monocle + chain', kind: 'metal', colors: ['#d4a62a', '#c8ccd2'] },
@@ -342,6 +359,14 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     sweater: { label: 'Sweater', kind: 'cloth' },
     blazer: { label: 'Blazer', kind: 'cloth' },
     dress: { label: 'Dress', kind: 'cloth' },
+    anorak: { label: 'Hooded anorak (zone)', kind: 'cloth', colors: ['#4d5a3a', '#5e5a40', '#3f4a3c', '#6b5f45', '#55503f'] },
+    tracktop: { label: 'Track jacket', kind: 'cloth', colors: ['#1f2a44', '#2b2b2b', '#1e3a2a', '#5a1f24', '#2c3e6b'] },
+    flannel: { label: 'Flannel shirt (rolled sleeves)', kind: 'cloth', pattern: 'plaid', colors: ['#8a2a22', '#2f4a3a', '#2c3e6b', '#5a4a2a'] },
+    denimjacket: { label: 'Denim jacket', kind: 'cloth', pattern: 'denim', colors: ['#3b5c8a', '#2f4a6e', '#4d6a8f', '#23324a', '#1f1f24'] },
+    bomber: { label: 'Bomber jacket', kind: 'cloth', colors: ['#3d4a2f', '#1f2a44', '#2b2b2b', '#5a2a22', '#4a4a4a'] },
+    biker: { label: 'Leather biker jacket', kind: 'leather', colors: ['#1c1a18', '#2a1f18', '#3a2418', '#4a2a1a'] },
+    puffer: { label: 'Puffer jacket', kind: 'cloth', colors: ['#1f2a44', '#c8231e', '#2b2b2b', '#e8a23a', '#3d4a2f', '#e8e4da'] },
+    parka: { label: 'Parka (fur hood)', kind: 'cloth', colors: ['#3d4a2f', '#4a4a3a', '#1f2a44', '#5a4a32', '#2b2b2b'] },
   },
   bottom: {
     none: { label: 'None', kind: 'cloth' },
@@ -356,6 +381,8 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     wetsuit: { label: 'Wetsuit legs', kind: 'rubber' },
     jeans: { label: 'Jeans', kind: 'cloth', pattern: 'denim', colors: ['#2f4a6e', '#3b5c8a', '#23324a', '#4d6a8f', '#1f1f24', '#6f86a6'] },
     longskirt: { label: 'Long skirt', kind: 'cloth' },
+    trackpants: { label: 'Track trousers', kind: 'cloth', colors: ['#1f2a44', '#2b2b2b', '#1e3a2a', '#5a1f24', '#2c3e6b'] },
+    chinos: { label: 'Chinos (turn-ups)', kind: 'cloth', colors: ['#c2ae86', '#5a5a48', '#2f3a4a', '#7a6a52', '#3a2e24'] },
   },
   legs: {
     none: { label: 'None', kind: 'cloth' },
@@ -383,6 +410,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     gloves: { label: 'Gloves', kind: 'leather' },
     gauntlets: { label: 'Gauntlets', kind: 'metal' },
     bracers: { label: 'Leather bracers', kind: 'leather' },
+    fingerless: { label: 'Fingerless gloves', kind: 'cloth', colors: ['#1f1f1f', '#2f2f2a', '#3a3328'] },
   },
   armor: {
     none: { label: 'None', kind: 'cloth' },
@@ -406,6 +434,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     brigandine: { label: 'Brigandine', kind: 'cloth' },
     leather: { label: 'Leather armour', kind: 'leather' },
     poncho: { label: 'Poncho', kind: 'cloth' },
+    hazmat: { label: 'Hazard suit (plates)', kind: 'rubber', colors: ['#c9a227', '#c96a1f', '#5a6146', '#3f4a52', '#8c8f7a'] },
   },
   belt: {
     none: { label: 'None', kind: 'leather' },
@@ -422,6 +451,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     holster: { label: 'Gun holster (thigh)', kind: 'leather', colors: ['#6b4425', '#5a3a22', '#3a2716', '#8a5a32', '#2a1f16', '#7a5532'] },
     dagger: { label: 'Dagger (across the back)', kind: 'leather', colors: ['#6b4425', '#5a3a22', '#3a2716', '#8a5a32', '#2a1f16', '#7a5532'] },
     purse: { label: 'Coin purse', kind: 'leather', colors: ['#6b4425', '#5a3a22', '#3a2716', '#8a5a32', '#2a1f16', '#7a5532'] },
+    geiger: { label: 'Geiger counter + probe', kind: 'plastic', colors: ['#c9a227', '#4a5240', '#2b2b2b', '#8a8a7a'] },
   },
   back: {
     none: { label: 'None', kind: 'cloth' },
@@ -442,6 +472,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     heater: { label: 'Heater shield (on the back)', kind: 'metal' },
     satchel: { label: 'Satchel (cross-body)', kind: 'leather', colors: ['#6b4425', '#5a3a22', '#8a5a32', '#7a6a4a', '#4a4a3a'] },
     bedroll: { label: 'Bedroll', kind: 'cloth' },
+    zonepack: { label: 'Big framed pack + bedroll', kind: 'cloth', colors: ['#4d5a3a', '#5e5a40', '#3f4a3c', '#6b5f45'] },
   },
   neck: {
     none: { label: 'None', kind: 'cloth' },
@@ -707,9 +738,11 @@ export const THEMES: Record<string, Theme> = {
     label: 'Casual',
     genre: 'Modern / life sim',
     slots: {
+      hair: { none: 2, short: 3, messy: 2, buzz: 2, undercut: 2, sidepart: 2, slick: 1, bob: 2, curly: 2, afro: 1, braids: 1, dreads: 1, ponytail: 2, bun: 1, long: 2 },
+      beard: { none: 8, stubble: 3, full: 1, goatee: 1, long: 1, chinstrap: 1, vandyke: 1, mutton: 1, mustache: 1 },
       head: { none: 6, cap: 2, beanie: 2, fedora: 1 },
-      top: { tee: 4, longsleeve: 2, tank: 1, shirt: 2, polo: 2, sweater: 2, dress: 1 },
-      bottom: { pants: 3, jeans: 3, shorts: 2, skirt: 1, longskirt: 1 },
+      top: { tee: 4, longsleeve: 2, tank: 1, shirt: 2, polo: 2, sweater: 2, dress: 1, flannel: 2, denimjacket: 2, bomber: 2, biker: 1, puffer: 1, hoodie: 2 },
+      bottom: { pants: 3, jeans: 3, shorts: 2, skirt: 1, longskirt: 1, chinos: 2 },
       feet: { sneakers: 4, boots: 1 },
       back: { none: 5, backpack: 1, satchel: 1 },
       neck: { none: 6, scarf: 1, beads: 1 },
@@ -718,13 +751,33 @@ export const THEMES: Record<string, Theme> = {
     palette: ['#c0392b', '#2e86c1', '#f4d03f', '#7d3c98', '#1e8449', '#e67e22', '#ecf0f1', '#34495e', '#d98880', '#5d6d7e'],
     accents: ['#f5f5f5', '#222222', '#d0d3d4'],
   },
+  winter: {
+    label: 'Winter city',
+    genre: 'Modern / cold weather',
+    slots: {
+      hair: { none: 2, short: 3, messy: 2, buzz: 2, undercut: 2, sidepart: 2, slick: 1, bob: 2, curly: 2, afro: 1, braids: 1, dreads: 1, ponytail: 2, bun: 1, long: 2 },
+      beard: { none: 8, stubble: 3, full: 1, goatee: 1, long: 1, chinstrap: 1, vandyke: 1, mutton: 1, mustache: 1 },
+      head: { beanie: 5, none: 2, cap: 1 },
+      top: { parka: 4, puffer: 4, trench: 1, sweater: 1 },
+      bottom: { jeans: 3, chinos: 2, pants: 2 },
+      feet: { boots: 3, hikers: 2, sneakers: 1 },
+      hands: { gloves: 3, none: 2 },
+      neck: { scarf: 4, none: 2 },
+      back: { none: 4, backpack: 2 },
+      mask: { none: 6, glasses: 1, sunglasses: 1 },
+    },
+    palette: ['#1f2a44', '#3d4a2f', '#2b2b2b', '#5a4a32', '#c8231e', '#4a4a3a', '#e8e4da', '#7a1f2b'],
+    accents: ['#cfc5b0', '#e8e4da', '#8a7a5a', '#2b2b2b'],
+  },
   office: {
     label: 'Office & formal',
     genre: 'Modern / business, evening wear',
     slots: {
+      hair: { none: 2, short: 3, sidepart: 4, slick: 3, buzz: 2, bob: 2, bun: 2, ponytail: 1 },
+      beard: { none: 8, stubble: 2, full: 1, vandyke: 1, mustache: 1 },
       head: { none: 8, fedora: 1, tophat: 1 },
-      top: { shirt: 4, blazer: 4, sweater: 1, dress: 2 },
-      bottom: { pants: 4, longskirt: 1, skirt: 1 },
+      top: { shirt: 4, blazer: 4, sweater: 1, dress: 2, trench: 2, greatcoat: 1 },
+      bottom: { pants: 4, longskirt: 1, skirt: 1, chinos: 2 },
       feet: { dressshoes: 1 },
       belt: { belt: 2, none: 1 },
       neck: { tie: 3, bowtie: 1, none: 2 },
@@ -956,6 +1009,32 @@ export const THEMES: Record<string, Theme> = {
     accents: ['#2a2a22', '#8a7a5a', '#c9b48a'],
     patterns: { top: { solid: 2, grime: 3, patched: 1 }, bottom: { solid: 1, grime: 3, patched: 1 } },
     torn: 0.25,
+  },
+  stalker: {
+    label: 'Zone stalker',
+    genre: 'Exclusion-zone survival',
+    slots: {
+      hair: { none: 2, short: 3, messy: 2, buzz: 3, undercut: 1 },
+      beard: { none: 3, stubble: 3, full: 1, mustache: 1, long: 1, chinstrap: 1 },
+      head: { none: 4, beanie: 2, boonie: 1, hood: 2 },
+      mask: { none: 3, gp5: 3, respirator: 1, balaclava: 2, goggles: 1 },
+      top: { anorak: 5, tracktop: 2, fieldjacket: 2, hoodie: 1, jacket: 1 },
+      bottom: { cargo: 3, trackpants: 2, pants: 1 },
+      legs: { none: 4, kneepads: 1 },
+      feet: { boots: 4, tallboots: 1, sneakers: 1 },
+      hands: { fingerless: 3, gloves: 2, none: 1 },
+      armor: { none: 4, hazmat: 2, vest: 1 },
+      belt: { utility: 2, belt: 2 },
+      back: { zonepack: 3, rucksack: 2, none: 1 },
+      gear: { geiger: 3, pouches: 2, holster: 1, none: 1 },
+      neck: { none: 3, scarf: 1, dogtags: 1 },
+      prop: { none: 2, rifle: 2 },
+    },
+    palette: ['#4d5a3a', '#5e5a40', '#3f4a3c', '#6b5f45', '#55503f', '#2f3236', '#4a4034'],
+    accents: ['#2a2a22', '#8a7a5a', '#3a3a32', '#4a4034'],
+    slotPalette: { mask: ['#4a5240', '#3a3f36', '#1f1f1f'], armor: ['#c9a227', '#5a6146', '#3f4a52'] },
+    patterns: { top: { solid: 3, grime: 3, patched: 1, woodland: 1 }, bottom: { solid: 2, grime: 3, patched: 1 } },
+    torn: 0.2,
   },
   raider: {
     label: 'Wasteland raider',

@@ -9,6 +9,7 @@ import { Part, ring, ringPoint, Ring, sampleRing, Weights } from './loft';
 import { add, lerp, norm, scale, sub, V3 } from './math';
 import { wardrobeKit, WardrobeCtx } from './military';
 import { shell } from './shell';
+import { COVERS_HEAD } from './recipe';
 
 const X: V3 = [1, 0, 0];
 const Z: V3 = [0, 0, 1];
@@ -247,6 +248,39 @@ export function buildExtras(c: WardrobeCtx) {
   }
   if (id('neck') === 'furcollar') {
     out.push(shell('neck.fur', torso, tk('shoulder', -0.5), tk('neckBase', -0.05), { material: mat('neck'), inflate: 5 * e + 0.04 * u, cuffStart: true, cuffEnd: true, ragged: 0.03 * u, nBoost: -0.5 }));
+  }
+  const hangs = hd !== 'hood' && hd !== 'divehelm' && hd !== 'divedome' && !COVERS_HEAD.has(id('mask'));
+  if (id('hair') === 'braids' && hangs) {
+    // two plaits from behind the ears, over the front of the shoulders, banded at the ends
+    for (const s of [1, -1]) {
+      const r = at(0.45);
+      const start: V3 = [s * (r.a + 0.02 * hh), d.chinY + 0.42 * hh, -r.b * 0.3];
+      const pts: V3[] = [start, add(start, [s * 0.04 * hh, -0.3 * hh, 0.05 * hh]), add(start, [s * 0.1 * hh, -0.62 * hh, 0.22 * hh]), add(start, [s * 0.11 * hh, -0.95 * hh, 0.3 * hh])];
+      const ws = [hw, W(['Head', 0.5], ['Neck', 0.5]), W(['Neck', 0.3], ['UpperChest', 0.7]), W(['UpperChest', 1])];
+      // plaited: alternating fat and thin rings
+      out.push(path(`hair.braid.${s}`, 'hair', pts, [0.06 * hh, 0.055 * hh, 0.05 * hh, 0.035 * hh], ws));
+      for (let i = 1; i < 6; i++) {
+        const t = i / 6;
+        const seg = Math.min(2, Math.floor(t * 3));
+        const f = t * 3 - seg;
+        const P = add(pts[seg], scale(sub(pts[seg + 1], pts[seg]), f));
+        out.push(box(`hair.braid.${s}.knot.${i}`, 'hair', P, [0.06 * hh * (1 - 0.3 * t), 0.03 * hh, 0.06 * hh * (1 - 0.3 * t)], ws[Math.min(3, seg + 1)], 2.2));
+      }
+      out.push(box(`hair.braid.${s}.tie`, mat('hair', true), add(pts[3], [0, 0.03 * hh, 0]), [0.04 * hh, 0.02 * hh, 0.04 * hh], ws[3]));
+    }
+  }
+  if (id('hair') === 'dreads' && hangs) {
+    // a fringe of locks hanging from the back and sides to the shoulders
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const ang = Math.PI * (0.05 + (0.9 * i) / (n - 1)); // round the back, side to side
+      const r = at(0.7);
+      const start: V3 = [Math.cos(ang) * (r.a + 0.03 * hh), d.chinY + 0.72 * hh, -Math.sin(ang) * (r.b + 0.03 * hh)];
+      const len = (0.55 + 0.15 * Math.sin(i * 2.3)) * hh;
+      const out1 = scale([Math.cos(ang), 0, -Math.sin(ang)], 0.06 * hh);
+      const pts: V3[] = [start, add(add(start, out1), [0, -len * 0.4, 0]), add(add(start, scale(out1, 1.6)), [0, -len, 0])];
+      out.push(path(`hair.dread.${i}`, 'hair', pts, [0.04 * hh, 0.035 * hh, 0.028 * hh], [hw, W(['Head', 0.4], ['Neck', 0.6]), W(['Neck', 0.3], ['UpperChest', 0.7])]));
+    }
   }
   if (id('hair') === 'ponytail' && hd !== 'hood' && hd !== 'divehelm' && hd !== 'divedome') {
     const r = at(0.7);

@@ -110,3 +110,19 @@ having upstream, port it over deliberately, as a separate change in that repo.
     head went from 7–47 per style to none.
   - Imported models: their head size is measured from the mesh (`dims.headCZ` is new: the head's
     centre depth), and their torso is measured too, so arm room works on them.
+
+## Zone wardrobe, streetwear with tailoring, hairstyles (2026-12-17)
+- `src/core/zone.ts` (new): hooded anorak, track jacket and trousers, full rubber gas mask,
+  balaclava, hazard suit, Geiger counter, big framed pack, fingerless gloves; the "Zone stalker"
+  theme. `COVERS_HEAD` (recipe.ts) hides hair and beard under the gas mask and balaclava.
+- `src/core/detail.ts` (new): garment details that follow a body part (ribbon strips, cords,
+  patch pockets) and `tailor()`: zips, knit ribs, yokes, sleeve stripes, buttons, lapels,
+  collars, cuff bands, epaulettes. A third material per slot, `slot.3`, the garment's own colour
+  darker, for seams and flaps (character.ts).
+- `src/core/streetwear.ts` (new): flannel, denim jacket, bomber, biker jacket, puffer, parka,
+  chinos; crew neck and sleeve hems on the tee, pockets and yoke on the shirt; lapels, buttons,
+  belt, cape, epaulettes, cuff straps and pocket flaps on the trench, duster and greatcoat.
+- clothing.ts: long coats use `coatTails` (panels that hang straight from the hips and only
+  grow where a leg needs room) instead of `tails` (which flared like a bell). "Winter city" theme.
+- Hair: buzz, undercut, side parting, slicked back, bob, curly, afro, two braids, dreadlocks.
+  Beards: long, chinstrap, Van Dyke, mutton chops. Added to the everyday themes.

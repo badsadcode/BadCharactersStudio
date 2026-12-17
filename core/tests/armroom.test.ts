@@ -15,8 +15,9 @@ const GROUPS: [string, RegExp, RegExp, number][] = [
 const ALL = new RegExp(GROUPS.map(([, g]) => g.source).join('|'));
 
 const bodies: [string, CharacterRecipe][] = [
-  ['realistic', randomRecipe(5, 'realistic', 'casual', 'human')],
-  ['fat', (() => { const r = randomRecipe(5, 'realistic', 'casual', 'human'); r.body.fat = 1; r.body.muscle = 0.6; return r; })()],
+  // (pinned bald: hair is part of the mesh the torso is measured from, and the casual theme rolls hair now)
+  ['realistic', (() => { const r = randomRecipe(5, 'realistic', 'casual', 'human'); r.outfit.hair = { ...r.outfit.hair, id: 'none' }; return r; })()],
+  ['fat', (() => { const r = randomRecipe(5, 'realistic', 'casual', 'human'); r.outfit.hair = { ...r.outfit.hair, id: 'none' }; r.body.fat = 1; r.body.muscle = 0.6; return r; })()],
   ['blocky, arms out', (() => { const r = randomRecipe(7, 'blocky', 'casual', 'human'); r.body.fat = 0.39; r.body.muscle = 0.53; r.body.shape = { ...r.body.shape, shoulderJoints: 1, armLength: 1, armThickness: -1, forearms: 1 }; return r; })()],
   // (pinned bare-backed: the casual theme's dice once handed it a backpack, which changes the torso it is measured against)
   ['boxy', (() => { const r = randomRecipe(11, 'boxy', 'casual', 'human'); r.outfit.back = { ...r.outfit.back, id: 'none' }; return r; })()],

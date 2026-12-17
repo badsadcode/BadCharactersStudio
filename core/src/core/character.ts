@@ -125,6 +125,8 @@ function materialsFor(rc: CharacterRecipe): Record<string, MaterialDef> {
     }
     const accentKind: MaterialKind = kind === 'metal' ? 'metal' : slot === 'feet' ? 'rubber' : kind;
     m[`${slot}.2`] = { name: `${cap(slot)}_${g.id}_accent`, color: g.color2, ...KIND[accentKind] };
+    // seams, flaps, piping: the garment's own colour, darker (a pocket you can see without a second colour)
+    m[`${slot}.3`] = { name: `${cap(slot)}_${g.id}_seam`, color: shade(g.color, 0.68), ...KIND[kind] };
     if (slot === 'armor' && g.id === 'hivis') m[`${slot}.2`].roughness = 0.25;
     if (rc.theme === 'scifi' && slot === 'top') m[`${slot}.2`].emissive = g.color2;
   }
