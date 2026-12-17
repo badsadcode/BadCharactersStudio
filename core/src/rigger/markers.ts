@@ -12,7 +12,11 @@ export const MARKER_IDS = [
   'hip.L', 'hip.R',
   'shoulder.L', 'elbow.L', 'wrist.L', 'knee.L', 'ankle.L', 'toes.L',
   'shoulder.R', 'elbow.R', 'wrist.R', 'knee.R', 'ankle.R', 'toes.R',
+  // fingertips: only used when the rig has fingers (see fingers.ts for which ones)
+  'thumb.L', 'index.L', 'middle.L', 'ring.L', 'little.L',
+  'thumb.R', 'index.R', 'middle.R', 'ring.R', 'little.R',
 ] as const;
+export const FINGERTIPS = ['thumb', 'index', 'middle', 'ring', 'little'] as const;
 export type MarkerId = (typeof MARKER_IDS)[number];
 export type Markers = Record<MarkerId, V3>;
 /** the markers every rig needs; the rest (head, chest, hips, hip joints) can be worked out from these */
@@ -28,6 +32,8 @@ export const MARKER_LABELS: Record<MarkerId, string> = {
   'hip.L': 'Left hip joint', 'hip.R': 'Right hip joint',
   'shoulder.L': 'Left shoulder', 'elbow.L': 'Left elbow', 'wrist.L': 'Left wrist', 'knee.L': 'Left knee', 'ankle.L': 'Left ankle', 'toes.L': 'Left ball of foot',
   'shoulder.R': 'Right shoulder', 'elbow.R': 'Right elbow', 'wrist.R': 'Right wrist', 'knee.R': 'Right knee', 'ankle.R': 'Right ankle', 'toes.R': 'Right ball of foot',
+  'thumb.L': 'Left thumb tip', 'index.L': 'Left index fingertip', 'middle.L': 'Left middle fingertip', 'ring.L': 'Left ring fingertip', 'little.L': 'Left little fingertip',
+  'thumb.R': 'Right thumb tip', 'index.R': 'Right index fingertip', 'middle.R': 'Right middle fingertip', 'ring.R': 'Right ring fingertip', 'little.R': 'Right little fingertip',
 };
 
 /** the bones between markers, for drawing the skeleton being shaped */
@@ -35,6 +41,7 @@ export const MARKER_LINKS: readonly [MarkerId, MarkerId][] = [
   ['groin', 'hips'], ['hips', 'chest'], ['chest', 'neck'], ['neck', 'head'], ['head', 'chin'],
   ['neck', 'shoulder.L'], ['shoulder.L', 'elbow.L'], ['elbow.L', 'wrist.L'], ['hips', 'hip.L'], ['hip.L', 'knee.L'], ['knee.L', 'ankle.L'], ['ankle.L', 'toes.L'],
   ['neck', 'shoulder.R'], ['shoulder.R', 'elbow.R'], ['elbow.R', 'wrist.R'], ['hips', 'hip.R'], ['hip.R', 'knee.R'], ['knee.R', 'ankle.R'], ['ankle.R', 'toes.R'],
+  ...(['L', 'R'] as const).flatMap((k) => FINGERTIPS.map((f) => [`wrist.${k}`, `${f}.${k}`] as [MarkerId, MarkerId])),
 ];
 
 /** the marker on the other side (centre markers mirror onto themselves) */
@@ -273,5 +280,87 @@ export function completeMarkers(mk: CoreMarkers, pos: ArrayLike<number>, tris: A
       out[k] = [thigh ? (thigh.x0 + thigh.x1) / 2 : s * Math.max(0.05 * H, Math.abs(kn[0]) * 0.9), hy, out.hips[2]];
     }
   }
+  for (const k of ['L', 'R'] as const) {
+    if (FINGERTIPS.every((f) => out[`${f}.${k}`])) continue;
+    const g = guessFingertips(pos, out[`elbow.${k}`], out[`wrist.${k}`], k === 'L' ? 1 : -1, H);
+    for (const f of FINGERTIPS) out[`${f}.${k}`] ??= g[f];
+  }
   return out;
+}
+
+/**
+ * A first guess at the fingertips of one hand: the hand is what lies past the wrist along the
+ * forearm; the thumb is its farthest point toward the front (models face +Z); the fingers are the
+ * farthest points along the hand in four lanes across it, the index nearest the thumb.
+ */
+const add3 = (a: V3, b: V3, c: V3): V3 => [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2]];
+
+export function guessFingertips(pos: ArrayLike<number>, elbow: V3, wrist: V3, s: number, H: number): Record<(typeof FINGERTIPS)[number], V3> {
+  const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const norm = (a: V3): V3 => {
+    const l = Math.hypot(...a) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+  const along = norm(sub(wrist, elbow));
+  const front = norm(sub([0, 0, 1], along.map((v) => v * along[2]) as V3));
+  const hand: { p: V3; t: number; c: number }[] = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    if (s * pos[i] <= 0) continue;
+    const p: V3 = [pos[i], pos[i + 1], pos[i + 2]];
+    const v = sub(p, wrist);
+    const t = dot(v, along);
+    if (t <= 0 || t > 0.2 * H) continue;
+    const off = sub(v, along.map((x) => x * t) as V3);
+    if (Math.hypot(...off) > 0.08 * H) continue;
+    hand.push({ p, t, c: dot(v, front) });
+  }
+  const at = (t: number, c: number): V3 => [wrist[0] + along[0] * t + front[0] * c, wrist[1] + along[1] * t + front[1] * c, wrist[2] + along[2] * t + front[2] * c];
+  const len = Math.max(0.05 * H, ...hand.map((h) => h.t));
+  if (hand.length < 20) {
+    // too little to read: spread them across where a hand would be
+    const w = 0.03 * H;
+    return { thumb: at(len * 0.55, w * 1.6), index: at(len, w), middle: at(len, w * 0.33), ring: at(len, -w * 0.33), little: at(len * 0.9, -w) };
+  }
+  const thumbV = hand.filter((h) => h.t < 0.8 * len).reduce((a, b) => (b.c > a.c ? b : a));
+  // the fingers: the outer part of the hand, away from the thumb, in four lanes across it. Across
+  // is the way the fingers fan out: the widest spread of the outer hand across the forearm
+  // (the fingertip zone only: a thumb is shorter and never reaches it, so it can't take a lane)
+  const outer = hand.filter((h) => h.t > 0.72 * len);
+  const perp = outer.map((h) => {
+    const v = sub(h.p, wrist);
+    const t = dot(v, along);
+    return sub(v, along.map((x) => x * t) as V3);
+  });
+  // the largest eigenvector of their spread (a few rounds of power iteration)
+  const mean = perp.reduce((m, v) => [m[0] + v[0] / perp.length, m[1] + v[1] / perp.length, m[2] + v[2] / perp.length] as V3, [0, 0, 0] as V3);
+  let axis: V3 = front;
+  for (let it = 0; it < 12; it++) {
+    const nx: V3 = [0, 0, 0];
+    for (const v of perp) {
+      const d = sub(v, mean);
+      const k = dot(d, axis);
+      nx[0] += d[0] * k;
+      nx[1] += d[1] * k;
+      nx[2] += d[2] * k;
+    }
+    if (Math.hypot(...nx) < 1e-12) break;
+    axis = norm(nx);
+  }
+  // lanes run from the thumb's side
+  if (dot(sub(thumbV.p, wrist), axis) < dot(mean, axis)) axis = axis.map((x) => -x) as V3;
+  for (const h of outer) h.c = dot(sub(h.p, wrist), axis);
+  const cs = outer.map((h) => h.c);
+  const lo = Math.min(...cs);
+  const hi = Math.max(...cs);
+  const lane = (i: number) => {
+    const a = hi - ((hi - lo) * i) / 4;
+    const b = hi - ((hi - lo) * (i + 1)) / 4;
+    // the middle of the lane only: at its edges the neighbouring finger's tip pokes in
+    const m = (a + b) / 2;
+    const half = Math.abs(a - b) * 0.3;
+    const inLane = outer.filter((h) => Math.abs(h.c - m) <= half);
+    return inLane.length ? inLane.reduce((x, y) => (y.t > x.t ? y : x)).p : add3(wrist, along.map((x) => x * len) as V3, axis.map((x) => x * ((a + b) / 2)) as V3);
+  };
+  return { thumb: thumbV.p, index: lane(0), middle: lane(1), ring: lane(2), little: lane(3) };
 }

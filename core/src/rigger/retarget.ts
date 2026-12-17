@@ -12,6 +12,7 @@
 import { cross, dot, norm, qAxis, qFromTo, qMul, QI, qRotate, Quat, scale, sub, V3 } from '../core/math';
 import type { Clip, Pose } from '../core/anim';
 import type { Skeleton } from '../core/skeleton';
+import { FINGER_BONE } from '../core/fingers';
 
 export interface Retarget {
   /** world alignment per bone (missing = identity) */
@@ -75,6 +76,8 @@ export function computeRetarget(sk: Skeleton, opts: RetargetOptions = {}): Retar
     align[`${side}LowerArm`] = fore;
     align[`${side}Hand`] = fore;
     align[`${side}ThumbProximal`] = fore;
+    // the fingers are part of the hand: straightened with it
+    for (const b of sk.bones) if (b.name.startsWith(side) && FINGER_BONE.test(b.name)) align[b.name] = fore;
   }
   return { align, raise };
 }

@@ -57,7 +57,9 @@ export function segments(f: Fitted): Seg[] {
     addSeg(`${side}Shoulder`, W(`${side}UpperArm`));
     addSeg(`${side}UpperArm`, W(`${side}LowerArm`));
     addSeg(`${side}LowerArm`, W(`${side}Hand`));
-    addSeg(`${side}Hand`, s === 'L' ? f.tips.handL : f.tips.handR);
+    // with fingers the hand ends at the knuckles, and the thumb and each finger have their own
+    addSeg(`${side}Hand`, f.knuckles ? f.knuckles[s as 'L' | 'R'] : s === 'L' ? f.tips.handL : f.tips.handR);
+    if (f.fingerEnds) for (const [name, end] of Object.entries(f.fingerEnds)) if (name.startsWith(side)) addSeg(name, end);
     addSeg(`${side}UpperLeg`, W(`${side}LowerLeg`));
     addSeg(`${side}LowerLeg`, W(`${side}Foot`));
     addSeg(`${side}Foot`, W(`${side}Toes`));
@@ -130,13 +132,16 @@ export function computeWeights(positions: Float64Array, triangles: Uint32Array, 
     for (let s = 1; s < S; s++) if (raw(v, s) < raw(v, best)) best = s;
     near[best].push(P[v * S + best]);
   }
-  const median = (ds: number[]) => {
-    if (!ds.length) return 0.03 * H;
+  // (no thinner than 1% of the height, or half the bone's length for short ones: a finger segment
+  // is thinner than that, and a 1% floor blurred a finger's three segments into one)
+  const median = (ds: number[], sg?: Seg) => {
+    const floor = sg ? Math.min(0.01 * H, 0.5 * Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1], sg.b[2] - sg.a[2])) : 0.01 * H;
+    if (!ds.length) return Math.max(floor, sg ? 0.5 * floor : 0.03 * H);
     const a = [...ds].sort((x, y) => x - y);
-    return Math.max(0.01 * H, a[Math.floor(a.length * 0.6)]);
+    return Math.max(floor, a[Math.floor(a.length * 0.6)]);
   };
   const trunk = median(segs.flatMap((sg, i) => (TRUNK.has(sk.bones[sg.bone].name) ? near[i] : [])));
-  const radius = segs.map((sg, i) => (TRUNK.has(sk.bones[sg.bone].name) ? trunk : median(near[i])));
+  const radius = segs.map((sg, i) => (TRUNK.has(sk.bones[sg.bone].name) ? trunk : median(near[i], sg)));
 
   // pass 2: relative distance, soft blend with the winner's neighbours
   const Wt: Map<number, number>[] = [];

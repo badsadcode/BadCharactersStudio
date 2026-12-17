@@ -14,6 +14,8 @@ import type { Bone, Skeleton } from './skeleton';
 import { ring, type Part, type Ring, type Weights } from './loft';
 
 export type FingerName = 'Index' | 'Middle' | 'Ring' | 'Little';
+/** shares of a finger's length per segment, from the knuckle */
+export const FINGER_SEGMENTS = [0.45, 0.3, 0.25];
 const SEGMENTS = ['Proximal', 'Intermediate', 'Distal'] as const;
 
 /** which fingers a hand with `n` of them has (the thumb comes on top) */
@@ -228,7 +230,7 @@ export function shapeHands(sk: Skeleton, clips: Clip[]): Clip[] {
   });
 }
 
-const FINGER_BONE = /(Index|Middle|Ring|Little)(Proximal|Intermediate|Distal)$|Thumb(Intermediate|Distal)$/;
+export const FINGER_BONE = /(Index|Middle|Ring|Little)(Proximal|Intermediate|Distal)$|Thumb(Intermediate|Distal)$/;
 
 /**
  * The same skeleton without its finger bones. Nothing hangs off a finger, so every other bone sits

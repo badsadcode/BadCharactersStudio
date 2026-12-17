@@ -5,6 +5,7 @@
  */
 import { add, len, lerp, norm, scale, sub, V3 } from '../core/math';
 import type { Bone, BoneName, Dims, Skeleton, Socket } from '../core/skeleton';
+import { FINGER_SEGMENTS, fingersOf } from '../core/fingers';
 import { completeMarkers, type CoreMarkers, type Markers, slice, weldIds } from './markers';
 import type { Model } from './model';
 
@@ -16,9 +17,12 @@ export interface Fitted {
   palms: { L?: V3; R?: V3 };
   /** the full marker set used (missing ones filled in) */
   markers: Markers;
+  /** with fingers: each finger bone's far end (fingertip or next joint), for skinning; the hand ends at the knuckles */
+  fingerEnds?: Record<string, V3>;
+  knuckles?: { L: V3; R: V3 };
 }
 
-export function fitSkeleton(given: CoreMarkers, model: Model): Fitted {
+export function fitSkeleton(given: CoreMarkers, model: Model, fingers = 0): Fitted {
   const H = model.height;
   const pos = model.positions;
   const tris = model.triangles;
@@ -148,6 +152,52 @@ export function fitSkeleton(given: CoreMarkers, model: Model): Fitted {
     sockets.push({ name: `Socket_${side}Hand`, bone: `${side}Hand`, world: lerp3(wr, tip, 0.5) });
     sockets.push({ name: `Socket_${side}Hip`, bone: 'Hips', world: [s * hip.hw * 1.05, hipY + 0.05 * tl, hip.zc] });
   }
+  // fingers: knuckles about halfway from the wrist to each tip (a palm is about half a hand),
+  // then three joints to the tip; the thumb's three joints run from near the wrist to its tip
+  let fingerEnds: Record<string, V3> | undefined;
+  let knuckles: Fitted['knuckles'];
+  if (fingers > 0) {
+    fingerEnds = {};
+    const kn: Record<string, V3> = {};
+    const lerpV = (a: V3, b: V3, t: number): V3 => lerp3(a, b, t);
+    for (const s of [1, -1] as const) {
+      const k = s > 0 ? 'L' : 'R';
+      const side = s > 0 ? 'Left' : 'Right';
+      const wr = mk[`wrist.${k}`];
+      const push = (name: string, parent: string, world: V3) => {
+        index[name] = bones.length;
+        bones.push({ name, parent: index[parent], world } as Bone);
+      };
+      const tt = mk[`thumb.${k}`];
+      bones[index[`${side}ThumbProximal`]].world = lerpV(wr, tt, 0.3);
+      push(`${side}ThumbIntermediate`, `${side}ThumbProximal`, lerpV(wr, tt, 0.62));
+      push(`${side}ThumbDistal`, `${side}ThumbIntermediate`, lerpV(wr, tt, 0.82));
+      fingerEnds[`${side}ThumbProximal`] = lerpV(wr, tt, 0.62);
+      fingerEnds[`${side}ThumbIntermediate`] = lerpV(wr, tt, 0.82);
+      fingerEnds[`${side}ThumbDistal`] = tt;
+      const knSum: V3 = [0, 0, 0];
+      const list = fingersOf(fingers);
+      for (const f of list) {
+        const tip = mk[`${f.toLowerCase()}.${k}` as keyof typeof mk] as V3;
+        const knuckle = lerpV(wr, tip, 0.47);
+        for (let i = 0; i < 3; i++) knSum[i] += knuckle[i] / list.length;
+        let at = knuckle;
+        let parent = `${side}Hand`;
+        let done = 0;
+        for (const [gi, g] of (['Proximal', 'Intermediate', 'Distal'] as const).entries()) {
+          const name = `${side}${f}${g}`;
+          push(name, parent, at);
+          done += FINGER_SEGMENTS[gi];
+          const next = lerpV(knuckle, tip, done);
+          fingerEnds[name] = next;
+          parent = name;
+          at = next;
+        }
+      }
+      kn[k] = knSum;
+    }
+    knuckles = { L: kn.L, R: kn.R };
+  }
   const palms: Fitted['palms'] = {};
   for (const s of [1, -1] as const) {
     const k = s > 0 ? 'L' : 'R';
@@ -158,6 +208,8 @@ export function fitSkeleton(given: CoreMarkers, model: Model): Fitted {
     tips: { head: [0, H, bones[index.Head].world[2]], handL: tipsHand[0], handR: tipsHand[1], toeL: toeTips[0], toeR: toeTips[1] },
     palms,
     markers: mk,
+    fingerEnds,
+    knuckles,
   };
 }
 

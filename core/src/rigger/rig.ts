@@ -14,6 +14,7 @@ import { canonicalSkeleton, computeRetarget, retargetClip, type RetargetOptions 
 import { plantStationaryFeet } from '../core/ik';
 import { climbContact, flatFeet, headRoom, levelPelvis } from '../core/level';
 import { withInteractions } from '../core/interact';
+import { shapeHands, withoutFingers } from '../core/fingers';
 import { idleFloor, torsoProfile } from '../core/torso';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -33,6 +34,8 @@ export interface RigOptions {
   plantFeet?: boolean;
   /** turn forearms so modelled palms face the way the clips expect; default on */
   palms?: boolean;
+  /** finger bones: how many fingers besides the thumb (0 = none, the 25-bone rig); their tips are markers */
+  fingers?: number;
 }
 
 /** A model that has been rigged but not written yet: skeleton, skin weights and every clip. */
@@ -54,7 +57,7 @@ export function rigModel(model: Model, markers: CoreMarkers, name = 'Imported', 
 
 /** Everything but the file: the part that has to run again when a marker or an option changes. */
 export function prepareRig(model: Model, markers: CoreMarkers, name = 'Imported', opts: RigOptions = {}): RiggedModel {
-  const fitted = fitSkeleton(markers, model);
+  const fitted = fitSkeleton(markers, model, opts.fingers ?? 0);
   const sk = fitted.skeleton;
   // clips are written for straight legs and arms along armDir: play them on the model's own pose
   const ro: RetargetOptions = { stance: opts.stance ?? 1, palms: opts.palms === false ? undefined : fitted.palms };
@@ -69,16 +72,18 @@ export function prepareRig(model: Model, markers: CoreMarkers, name = 'Imported'
     positions: Array.from(model.positions, (v, i) => (i % 3 === 1 ? v + rt.raise : v)),
     joints: Array.from(joints), weights: Array.from(weights), normals: [], uvs: [], indices: [],
   }]);
-  const base = buildClips(canon);
-  idleFloor(canon, torso, base.find((c) => c.name === 'Idle')!);
-  let clips = headRoom(canon, climbContact(canon, levelPelvis(canon, withInteractions(canon, base, torso)))).map((c) => retargetClip(c, sk, rt));
+  // the clip passes don't need the finger bones (leaves): without them they sample half the bones
+  const lean = withoutFingers(canon);
+  const base = buildClips(lean);
+  idleFloor(lean, torso, base.find((c) => c.name === 'Idle')!);
+  let clips = shapeHands(canon, headRoom(lean, climbContact(lean, levelPelvis(lean, withInteractions(lean, base, torso))))).map((c) => retargetClip(c, sk, rt));
   // feet on the floor stand flat, and stay exactly where they are while the body sways, as on
   // generated characters
-  clips = flatFeet(sk, clips);
-  if (opts.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
+  clips = flatFeet(withoutFingers(sk), clips);
+  if (opts.plantFeet !== false) clips = plantStationaryFeet(withoutFingers(sk), clips);
   return {
     model, name, fitted, clips, joints, weights,
-    options: { stance: ro.stance ?? 1, plantFeet: opts.plantFeet !== false, palms: opts.palms !== false },
+    options: { stance: ro.stance ?? 1, plantFeet: opts.plantFeet !== false, palms: opts.palms !== false, fingers: opts.fingers ?? 0 },
     warnings: [...new Set(model.warnings)],
   };
 }

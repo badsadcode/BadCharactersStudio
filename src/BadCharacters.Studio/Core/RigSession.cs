@@ -47,6 +47,8 @@ public sealed class RigSession(CoreBridge bridge)
     public double Stance { get; private set; } = 1;
     public bool Palms { get; private set; } = true;
     public bool PlantFeet { get; private set; } = true;
+    /// <summary>Fingers besides the thumb, each with its own bones; 0 = the 25-bone rig.</summary>
+    public int Fingers { get; private set; }
     /// <summary>Clips that go into the export; null = all of them.</summary>
     public List<string>? Clips { get; private set; }
 
@@ -58,15 +60,15 @@ public sealed class RigSession(CoreBridge bridge)
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
 
-    private sealed record Fit(double Stance, bool Palms, bool PlantFeet);
-    private static object OptionsOf(Fit f) => new { stance = f.Stance, palms = f.Palms, plantFeet = f.PlantFeet };
-    private object Options => OptionsOf(new Fit(Stance, Palms, PlantFeet));
+    private sealed record Fit(double Stance, bool Palms, bool PlantFeet, int Fingers = 0);
+    private static object OptionsOf(Fit f) => new { stance = f.Stance, palms = f.Palms, plantFeet = f.PlantFeet, fingers = f.Fingers };
+    private object Options => OptionsOf(new Fit(Stance, Palms, PlantFeet, Fingers));
 
     // ─────────────────────────────────────────────────────────── loading ──
     /// <summary>A fresh model: the core guesses the markers.</summary>
     public async Task OpenModel(string path)
     {
-        await Load(path, height: null, yaw: 0, markers: null, markersHeight: null, new Fit(1, true, true));
+        await Load(path, height: null, yaw: 0, markers: null, markersHeight: null, new Fit(1, true, true, 0));
         Clips = null;
         FilePath = null;
         ResetHistory();
@@ -79,7 +81,7 @@ public sealed class RigSession(CoreBridge bridge)
         if (root?["schema"]?.GetValue<string>() != Schema) throw new InvalidDataException("That file is not a BadCharacters rig");
         var model = FindModel(root, path) ?? throw new FileNotFoundException($"The model this rig belongs to is gone: {root["modelPath"]}");
         var options = root["options"] as JsonObject;
-        var fit = new Fit(Number(options?["stance"], 1), Bool(options?["palms"], true), Bool(options?["plantFeet"], true));
+        var fit = new Fit(Number(options?["stance"], 1), Bool(options?["palms"], true), Bool(options?["plantFeet"], true), (int)Number(options?["fingers"], 0));
         var clips = (root["clips"] as JsonArray)?.Select(n => n!.GetValue<string>()).ToList();
         var height = Number(root["height"], 0);
         await Load(model, height > 0 ? height : null, (int)Number(root["yaw"], 0), root["markers"]?.DeepClone() as JsonObject, height > 0 ? height : null, fit);
@@ -112,7 +114,7 @@ public sealed class RigSession(CoreBridge bridge)
 
     private async Task Load(string path, double? height, int yaw, JsonObject? markers, double? markersHeight, Fit? fit = null)
     {
-        var f = fit ?? new Fit(Stance, Palms, PlantFeet);
+        var f = fit ?? new Fit(Stance, Palms, PlantFeet, Fingers);
         Loading = true;
         Error = null;
         Changed?.Invoke();
@@ -120,7 +122,7 @@ public sealed class RigSession(CoreBridge bridge)
         {
             var placing = Placing || !Loaded || path != ModelPath;
             var r = await bridge.RigLoad(path, height, yaw, markers, markersHeight, OptionsOf(f), placing);
-            (Stance, Palms, PlantFeet) = f;
+            (Stance, Palms, PlantFeet, Fingers) = f;
             ModelPath = path;
             Yaw = yaw;
             Placing = placing;
@@ -205,11 +207,12 @@ public sealed class RigSession(CoreBridge bridge)
         Changed?.Invoke();
     }
 
-    public void SetOptions(double? stance = null, bool? palms = null, bool? plantFeet = null)
+    public void SetOptions(double? stance = null, bool? palms = null, bool? plantFeet = null, int? fingers = null)
     {
         Stance = stance ?? Stance;
         Palms = palms ?? Palms;
         PlantFeet = plantFeet ?? PlantFeet;
+        Fingers = fingers ?? Fingers;
         bridge.RigSet(options: Options);
         Commit(stance is not null ? "stance" : null);
         Changed?.Invoke();
@@ -229,6 +232,7 @@ public sealed class RigSession(CoreBridge bridge)
         ["stance"] = Stance,
         ["palms"] = Palms,
         ["plantFeet"] = PlantFeet,
+        ["fingers"] = Fingers,
     }.ToJsonString();
 
     /// <summary>One undo step per change; quick repeats of the same one (same key) merge.</summary>
@@ -269,6 +273,7 @@ public sealed class RigSession(CoreBridge bridge)
         Stance = Number(s["stance"], 1);
         Palms = Bool(s["palms"], true);
         PlantFeet = Bool(s["plantFeet"], true);
+        Fingers = (int)Number(s["fingers"], 0);
         bridge.RigSet(markers: Markers, options: Options);
         IsDirty = true;
         Changed?.Invoke();
@@ -282,7 +287,7 @@ public sealed class RigSession(CoreBridge bridge)
         ["modelPath"] = ModelPath,
         ["height"] = Height,
         ["yaw"] = Yaw,
-        ["options"] = new JsonObject { ["stance"] = Stance, ["palms"] = Palms, ["plantFeet"] = PlantFeet },
+        ["options"] = new JsonObject { ["stance"] = Stance, ["palms"] = Palms, ["plantFeet"] = PlantFeet, ["fingers"] = Fingers },
         ["clips"] = Clips is null ? null : new JsonArray(Clips.Select(c => (JsonNode)JsonValue.Create(c)!).ToArray()),
         ["markers"] = Markers.DeepClone(),
     }.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

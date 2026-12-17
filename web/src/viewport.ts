@@ -366,6 +366,7 @@ async function onHost(msg: HostMessage) {
         );
         if (r.error) throw new Error(String(r.error).split('\n')[0]);
         Object.assign(rig, { loaded: true, markers: r.markers, options: msg.options, placing: msg.placing, dirty: true });
+        markers.setFingers(msg.options.fingers ?? 0);
         markers.set(r.markers as Markers, r.height as number);
         markers.visible = subject === 'model' && rig.placing;
         toHost({ ...r, op: undefined, type: 'reply', id: msg.id });
@@ -386,6 +387,7 @@ async function onHost(msg: HostMessage) {
       if (msg.options) {
         rig.options = msg.options;
         rig.dirty = true;
+        markers.setFingers(msg.options.fingers ?? 0);
       }
       if (msg.placing !== undefined) rig.placing = msg.placing;
       markers.visible = subject === 'model' && rig.placing;

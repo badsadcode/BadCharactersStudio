@@ -82,6 +82,11 @@ having upstream, port it over deliberately, as a separate change in that repo.
   shapes. Gloves and claws follow the fingers. Every clip shapes the hands by name: relaxed,
   open, grip, fist, point. The clip passes run on the skeleton without its fingers
   (`withoutFingers`: they're leaves), so fingers cost no generation time. Tests: `tests/fingers.test.ts`.
+- **Fingers on imported models**: a rig option (`fingers`) plus fingertip markers (`thumb.L`…`little.R`),
+  guessed from the mesh (`guessFingertips`: the thumb is the hand's front-most point, the fingers are
+  the farthest points in lanes across the way the hand fans out). Knuckles sit about halfway from the
+  wrist to each tip; finger bones are skinned, turn with the hand in retargeting, and the clips shape
+  them as on generated characters.
 
 ## Brought over from upstream
 

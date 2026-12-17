@@ -4,7 +4,8 @@
  * only draws and moves them.
  */
 import * as THREE from 'three';
-import { MARKER_IDS, MARKER_LABELS, MARKER_LINKS, moveMirrored, type MarkerId, type Markers } from '../../core/src/rigger/markers';
+import { FINGERTIPS, MARKER_IDS, MARKER_LABELS, MARKER_LINKS, moveMirrored, type MarkerId, type Markers } from '../../core/src/rigger/markers';
+import { fingersOf } from '../../core/src/core/fingers';
 import type { V3 } from '../../core/src/core/math';
 import type { Pane, Views } from './views';
 
@@ -30,6 +31,8 @@ export class MarkerLayer {
   private drag: { id: MarkerId; plane: THREE.Plane; offset: THREE.Vector3; pane: Pane; moved: boolean } | null = null;
   private lastPane: Pane['kind'] = '3d';
   private height = 1;
+  /** fingertip markers in use: none without fingers, the thumb and the rig's fingers with them */
+  private used = new Set<MarkerId>(MARKER_IDS.filter((id) => !FINGERTIPS.some((f) => id.startsWith(`${f}.`))));
 
   constructor(
     scene: THREE.Scene,
@@ -79,12 +82,26 @@ export class MarkerLayer {
     }
   }
 
+  /** how many fingers the rig has (besides the thumb): which fingertip markers show */
+  setFingers(n: number) {
+    const tips = n > 0 ? ['thumb', ...fingersOf(n).map((f) => f.toLowerCase())] : [];
+    this.used = new Set(MARKER_IDS.filter((id) => {
+      const f = FINGERTIPS.find((t) => id.startsWith(`${t}.`));
+      return !f || tips.includes(f);
+    }));
+    if (this.markers) this.set(this.markers);
+  }
+
   set(markers: Markers, height = this.height) {
     this.markers = markers;
     this.height = height;
-    for (const [id, m] of this.balls) m.position.set(...markers[id]);
+    for (const [id, m] of this.balls) {
+      m.visible = this.used.has(id) && !!markers[id];
+      if (markers[id]) m.position.set(...markers[id]);
+    }
+    if (!this.used.has(this.selected)) this.selected = 'hip.L';
     const pts: number[] = [];
-    for (const [a, b] of MARKER_LINKS) pts.push(...markers[a], ...markers[b]);
+    for (const [a, b] of MARKER_LINKS) if (this.used.has(a) && this.used.has(b) && markers[a] && markers[b]) pts.push(...markers[a], ...markers[b]);
     this.lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   }
 
@@ -133,6 +150,7 @@ export class MarkerLayer {
   private pick(pane: Pane, x: number, y: number): MarkerId | null {
     let best: { id: MarkerId; score: number } | null = null;
     for (const [id, m] of this.balls) {
+      if (!m.visible) continue;
       const p = m.position.clone().project(pane.camera);
       const d = Math.hypot(((p.x + 1) / 2) * pane.w - x, ((1 - p.y) / 2) * pane.h - y);
       if (d > REACH) continue;

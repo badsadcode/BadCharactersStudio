@@ -47,6 +47,8 @@ export interface RigOptions {
   stance?: number;
   palms?: boolean;
   plantFeet?: boolean;
+  /** fingers besides the thumb (0 = none); their tips become markers */
+  fingers?: number;
 }
 
 /** what came out of a model file */

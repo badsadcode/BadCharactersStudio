@@ -21,9 +21,10 @@ const validator = require('gltf-validator');
  * One of our own characters with its skeleton stripped off: a plain static GLB, like something
  * from Blender. Returns it plus the generator's own dominant bone per vertex as ground truth.
  */
-function unrigged(style: StyleId, theme: string, race: RaceId, pose: 'A' | 'T', wrap?: { scale: number; yaw: number }) {
+function unrigged(style: StyleId, theme: string, race: RaceId, pose: 'A' | 'T', wrap?: { scale: number; yaw: number }, fingers = 0) {
   const rc = randomRecipe(11, style, theme, race);
   rc.rig.restPose = pose;
+  rc.rig.fingers = fingers;
   const ch = generateCharacter(rc);
   const { json, bin } = buildGltf(ch, { animations: false });
   const g = { json, bin };
@@ -309,10 +310,61 @@ describe('auto-rigger', () => {
     const rig = prepareRig(model, mk, 'Test', { stance: 0.5, palms: false });
     const one = parseGlb(writeRig(rig, rig.clips.filter((c) => c.name === 'Walk'))).json as any;
     expect(one.animations.map((a: any) => a.name)).toEqual(['Walk']);
-    expect(one.scenes[0].extras.badcharacters.rig).toEqual({ stance: 0.5, palms: false, plantFeet: true });
+    expect(one.scenes[0].extras.badcharacters.rig).toEqual({ stance: 0.5, palms: false, plantFeet: true, fingers: 0 });
     // writing a preview leaves the rig as it was: the full file is the one rigModel makes
     expect(writeRig(rig)).toEqual(rigModel(model, mk, 'Test', { stance: 0.5, palms: false }).glb);
   });
+
+  it('fingers: tips guessed on the hands, finger bones skinned, hands shaped in the clips, valid GLB', async () => {
+    // a model with real fingers: one of ours, built with them, then stripped of its skeleton
+    const { glb } = unrigged('realistic', 'athlete', 'human', 'A', undefined, 4);
+    const model = loadModel(glb);
+    const mk = autoMarkers(model.positions, model.triangles);
+    for (const k of ['L', 'R'] as const)
+      for (const f of ['thumb', 'index', 'middle', 'ring', 'little'] as const) {
+        const tip = mk[`${f}.${k}`];
+        const wr = mk[`wrist.${k}`];
+        // past the wrist, on the hand's own side, within a hand's reach
+        expect(Math.sign(tip[0]), `${f}.${k}`).toBe(k === 'L' ? 1 : -1);
+        expect(Math.hypot(tip[0] - wr[0], tip[1] - wr[1], tip[2] - wr[2]) / model.height, `${f}.${k}`).toBeLessThan(0.16);
+      }
+    // each guess is by its own finger: the generator's fingertips are the truth (compared across
+    // the hand, front to back, relative to the hand's middle: a loaded model is re-centred)
+    const { ch } = unrigged('realistic', 'athlete', 'human', 'A', undefined, 4);
+    const F = ['Index', 'Middle', 'Ring', 'Little'] as const;
+    const truthZ = F.map((f) => ch.skeleton.bones[ch.skeleton.index[`Left${f}Distal`]].world[2]);
+    const guessZ = F.map((f) => mk[`${f.toLowerCase() as 'index'}.L`][2]);
+    const mid = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+    F.forEach((f, i) => expect(Math.abs(guessZ[i] - mid(guessZ) - (truthZ[i] - mid(truthZ))), f).toBeLessThan(0.008));
+    const r = rigModel(model, mk, 'Fingers', { fingers: 4 });
+    const sk = r.fitted.skeleton;
+    expect(sk.bones.length).toBe(53);
+    const report = await validator.validateBytes(r.glb);
+    expect(report.issues.numErrors).toBe(0);
+    // every finger segment leads somewhere on the mesh (it's the strongest bone of some vertices)
+    const json: any = parseGlb(r.glb).json;
+    const g = { json, bin: parseGlb(r.glb).bin };
+    const owned = new Set<number>();
+    for (const p of json.meshes[0].primitives) {
+      const J = readAccessor(g, p.attributes.JOINTS_0).data;
+      const W = readAccessor(g, p.attributes.WEIGHTS_0).data;
+      for (let i = 0; i < J.length; i += 4) {
+        let b = 0;
+        for (let k = 1; k < 4; k++) if (W[i + k] > W[i + b]) b = k;
+        owned.add(J[i + b]);
+      }
+    }
+    for (const n of ['LeftIndexProximal', 'RightMiddleIntermediate', 'LeftLittleDistal', 'RightThumbDistal']) expect(owned.has(sk.index[n]), n).toBe(true);
+    // a fist curls the fingers closer to the wrist than pointing does
+    const reach = (clip: string, t: number) => {
+      const c = r.clips.find((x) => x.name === clip)!;
+      const w = worldPose(sk, c.sample(t * c.duration));
+      const a = w.pos[sk.index.RightHand];
+      const b = w.pos[sk.index.RightIndexDistal];
+      return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    };
+    expect(reach('PunchRightHigh', 0.05)).toBeLessThan(reach('Point', 0.5));
+  }, 120_000);
 
   it('mirrors marker moves and keeps centre markers on the centre line', () => {
     const { glb } = unrigged('realistic', 'athlete', 'human', 'A');

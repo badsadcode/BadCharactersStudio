@@ -191,6 +191,15 @@ public sealed class RiggingPage(StudioContext ctx, RiggingPage.Actions act) : St
         Text("1 = legs as you modelled them, 0 = feet under the hips.", p, dim: true);
         Toggle("Match the palms to the animations' hands", () => Rig.Palms, on => Rig.SetOptions(palms: on), p);
         Toggle("Plant the feet in standing animations", () => Rig.PlantFeet, on => Rig.SetOptions(plantFeet: on), p);
+
+        // fingers: each gets bones, and its tip becomes a marker to place
+        string[] fingerChoices = ["No finger bones", "1 finger + thumb", "2 fingers + thumb", "3 fingers + thumb", "4 fingers + thumb"];
+        var fingers = new ComboBox { ItemsSource = fingerChoices, ToolTip = "Finger bones for your model's hands. Their tips appear as markers: put each on its fingertip. Unity, Godot and Unreal map the finger bones on their own." };
+        bool syncingFingers = false;
+        fingers.SelectionChanged += (_, _) => { if (!syncingFingers && fingers.SelectedIndex >= 0) Rig.SetOptions(fingers: fingers.SelectedIndex); };
+        OnSync(() => { syncingFingers = true; fingers.SelectedIndex = Math.Clamp(Rig.Fingers, 0, 4); syncingFingers = false; });
+        p.Children.Add(Row("Fingers", fingers));
+        Text("With fingers, the hands grip, make fists, point and wave in every animation.", p, dim: true);
         Card(p, _loaded);
     }
 
