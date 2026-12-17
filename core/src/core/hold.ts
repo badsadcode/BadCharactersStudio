@@ -100,21 +100,96 @@ export function solveArm(sk: Skeleton, pose: Pose, side: 1 | -1, wristTarget: V3
   const pole = norm(sub(pole0, scale(ax, dot(pole0, ax))));
   const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
   const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  const E = add(add(A, scale(ax, a)), scale(pole, h));
   const T = add(A, scale(ax, dist));
-  const u = norm(sub(E, A));
-  const v = norm(sub(T, E));
+  const C = add(A, scale(ax, a));
   // rest: arm straight along armDir, elbow hinge cross(Z, dir); a negative turn about it folds forward
   const dir0: V3 = norm([d.armDir[0] * side, d.armDir[1], 0]);
+  const E = add(C, scale(pole, h));
+  const u = norm(sub(E, A));
+  const v = norm(sub(T, E));
   const h0 = norm(cross([0, 0, 1], dir0));
   const bend = Math.acos(Math.max(-1, Math.min(1, dot(u, v))));
   // a straight arm has no bend plane: keep the hinge where the elbow would naturally bend
   const hw = len(cross(v, u)) > 1e-6 ? norm(cross(v, u)) : norm(cross([0, 0, 1], u));
   const upperWorld = frameMap(dir0, h0, u, hw);
-  const lower = qAxis(h0, -bend);
+  // The hand's turn relative to the forearm, split the way an arm does it: the roll about the
+  // forearm's length is the forearm's (pronation / supination, helped by the shoulder), and only
+  // what's left bends the wrist. Before, all of it went into the wrist, so a grip at an awkward
+  // angle flipped the hand right round.
+  const bent = qAxis(h0, -bend);
+  const rel = qMul(inv(qMul(upperWorld, bent)), handWorld);
+  const { twist } = swingTwist(rel, dir0);
+  const roll = clampAngle(twist, FOREARM_ROLL);
+  const lower = qMul(bent, roll);
+  // the hand itself stays exactly as asked: a weapon's second hand, a shared shaft depend on it
+  const wrist = qMul(inv(roll), rel);
   rot[`${S}UpperArm`] = qMul(inv(parentRot), upperWorld);
   rot[`${S}LowerArm`] = lower;
-  rot[`${S}Hand`] = qMul(inv(qMul(upperWorld, lower)), handWorld);
+  rot[`${S}Hand`] = wrist;
+}
+
+/** how far a forearm turns about its length, either way (radians) */
+const FOREARM_ROLL = 120 * DEG;
+
+/**
+ * A fist around a shaft, turned about the shaft so it carries on from the forearm: how a real hand
+ * holds a tool. Turning about the shaft moves neither the tool nor where the palm grips it, so this
+ * is free; without it a grip's fingers can point anywhere and the wrist bends to match (up to
+ * right round backwards).
+ */
+export function fistAlong(sk: Skeleton, pose: Pose, side: 1 | -1, hand: Quat, thumbAxis: V3, palm: V3): Quat {
+  // the forearm, as near as can be told before solving: from where the elbow is now to the grip
+  // (decided up front, with no second solve, so it moves as smoothly as the clip does)
+  const S = side > 0 ? 'Left' : 'Right';
+  const w = worldPose(sk, pose);
+  const forearm = sub(palm, w.pos[sk.index[`${S}LowerArm`]]);
+  const across = sub(forearm, scale(thumbAxis, dot(forearm, thumbAxis)));
+  if (len(across) < 1e-6) return hand;
+  const dir0: V3 = norm([sk.dims.armDir[0] * side, sk.dims.armDir[1], 0]);
+  // a wrist bent up to FIST_EASY is a wrist doing its job: the grip stays as made; beyond, it turns
+  // gradually, all the way by FIST_HARD (gradually, so a moving grip never snaps)
+  const bend = Math.acos(Math.max(-1, Math.min(1, dot(norm(forearm), qRotate(hand, dir0)))));
+  const k = Math.max(0, Math.min(1, (bend - FIST_EASY) / (FIST_HARD - FIST_EASY)));
+  if (k <= 0) return hand;
+  return slerp(hand, frameMap([0, 0, 1], dir0, thumbAxis, norm(across)), k * k * (3 - 2 * k));
+}
+const FIST_EASY = 40 * DEG;
+const FIST_HARD = 90 * DEG;
+
+function slerp(a: Quat, b0: Quat, t: number): Quat {
+  let b = b0;
+  let c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  if (c < 0) {
+    b = [-b[0], -b[1], -b[2], -b[3]];
+    c = -c;
+  }
+  if (c > 0.9995) return norm4([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]);
+  const th = Math.acos(c);
+  const s0 = Math.sin((1 - t) * th) / Math.sin(th);
+  const s1 = Math.sin(t * th) / Math.sin(th);
+  return [a[0] * s0 + b[0] * s1, a[1] * s0 + b[1] * s1, a[2] * s0 + b[2] * s1, a[3] * s0 + b[3] * s1];
+}
+const norm4 = (q: Quat): Quat => {
+  const l = Math.hypot(...q) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+};
+
+/** q = swing · twist, twist being the part of q about `axis` */
+export function swingTwist(q: Quat, axis: V3): { swing: Quat; twist: Quat } {
+  const a = norm(axis);
+  const p = dot([q[0], q[1], q[2]], a);
+  const n = Math.hypot(p, q[3]);
+  const twist: Quat = n < 1e-9 ? [0, 0, 0, 1] : [(a[0] * p) / n, (a[1] * p) / n, (a[2] * p) / n, q[3] / n];
+  return { swing: qMul(q, inv(twist)), twist };
+}
+
+/** the same rotation, but no more than `max` radians of it */
+function clampAngle(q: Quat, max: number): Quat {
+  const w = q[3] < 0 ? ([-q[0], -q[1], -q[2], -q[3]] as Quat) : q;
+  const ang = 2 * Math.acos(Math.min(1, w[3]));
+  if (ang <= max) return w;
+  const s = Math.sin(ang / 2);
+  return qAxis([w[0] / s, w[1] / s, w[2] / s], max);
 }
 
 /**

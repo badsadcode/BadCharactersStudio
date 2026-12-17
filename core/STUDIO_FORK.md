@@ -83,3 +83,18 @@ having upstream, port it over deliberately, as a separate change in that repo.
   the Studio changes above. The new fighting, sword, dodge, spell, soccer-kick and goalkeeper clips
   are on the `levelPelvis` "whole body on purpose" list (`src/core/level.ts`). Their hip turn aims
   the strike or the dive, so it is left alone.
+- **Hands** (2026-12-17):
+  - `solveArm` (`src/core/hold.ts`) splits a grip's turn the way an arm does: the forearm takes the
+    roll about its length (up to 120°), and the wrist takes the rest. Before, the whole turn went
+    into the wrist.
+  - `fistAlong`: a fist around a shaft turns about the shaft so it continues the forearm. That
+    turn is free, since neither the tool nor the grip point moves. It eases in past a 40° wrist
+    bend and is complete by 90°. Before, tool grips bent wrists up to 175° (hands flipped round
+    backwards). Everyday grips (cups, phones, palms on thighs) are marked `keep` and stay as made.
+  - `headRoom` (`src/core/level.ts`): a hand never goes inside the head. If one would, it moves
+    out to just in front of the head and the arm is solved again, keeping its elbow where it
+    pointed. Two hands close together (a staff, a guard) move together. This covers eating, drinking,
+    yawning, fist guards, and chibis who can't reach their own mouths. Clips with a hand in the
+    head went from 7–47 per style to none.
+  - Imported models: their head size is measured from the mesh (`dims.headCZ` is new: the head's
+    centre depth), and their torso is measured too, so arm room works on them.

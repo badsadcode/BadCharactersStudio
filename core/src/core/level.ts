@@ -14,6 +14,7 @@
  */
 import { type Clip, worldPose } from './anim';
 import { solveArm } from './hold';
+import { encloseScale } from './clothing';
 import { DEG, lerp3, norm, qFromTo, qMul, qRotate, Quat, V3 } from './math';
 import type { Skeleton } from './skeleton';
 
@@ -148,10 +149,98 @@ export function climbContact(sk: Skeleton, clips: Clip[]): Clip[] {
           const hi = sk.index[s > 0 ? 'LeftHand' : 'RightHand'];
           const P = w.pos[hi];
           const target: V3 = [s * Math.max(s * P[0], minX), P[1], wall - gap];
-          solveArm(sk, pose, s, target, w.rot[hi], rot);
+          solveArm(sk, pose, s, target, w.rot[hi], rot, elbowNow(sk, w, s));
         }
         return pose;
       },
     };
   });
 }
+
+/**
+ * Head room: a hand never goes inside the head. Eating, drinking, a yawn, a fist guarding the chin,
+ * a thinking hand: the clips aim at a mouth or a chin from the body's proportions, and a big head,
+ * a deep face or short arms (chibis can't reach their own mouths) used to leave the hand in the
+ * face. Every frame, if any part of a hand is inside the head, the hand moves out to just in front
+ * of its surface, keeping its angle, and the arm is solved again.
+ *
+ * The head is the ellipsoid around it (boxy heads: around their corners). Runs on skeletons in the
+ * clips' straight-limbed rest, like climbContact.
+ */
+export function headRoom(sk: Skeleton, clips: Clip[]): Clip[] {
+  const d = sk.dims;
+  const head = sk.bones[sk.index.Head];
+  const box = encloseScale(Math.max(2, d.n), 2);
+  // the head's centre relative to the Head bone, and its half sizes plus room for the hand
+  const centre: V3 = [0, d.chinY + 0.5 * d.headH - head.world[1], (d.headCZ ?? 0) - head.world[2]];
+  const pad = d.handHT * 0.6 + 0.004 * d.H;
+  const radii: V3 = [d.headHW * box + pad, d.headH * 0.5 + pad, d.headHD * box + pad];
+  return clips.map((c) => {
+    if (c.name === 'RestPose' || c.mask) return c;
+    return {
+      ...c,
+      sample: (t: number) => {
+        let p = c.sample(t);
+        for (let it = 0; it < 3; it++) {
+          const w = worldPose(sk, p);
+          const hr = w.rot[sk.index.Head];
+          const hc = add3(w.pos[sk.index.Head], qRotate(hr, centre));
+          const inv: Quat = [-hr[0], -hr[1], -hr[2], hr[3]];
+          /** how far a hand must move to clear the head (its deepest point: wrist, palm or fingertips) */
+          const pushFor = (s: 1 | -1): { depth: number; push: V3 } | null => {
+            const S = s > 0 ? 'Left' : 'Right';
+            const wrist = w.pos[sk.index[`${S}Hand`]];
+            const along = qRotate(w.rot[sk.index[`${S}Hand`]], norm([d.armDir[0] * s, d.armDir[1], 0]));
+            let worst: { depth: number; push: V3 } | null = null;
+            for (const k of [0, 0.5, 1]) {
+              const l = qRotate(inv, sub3(add3(wrist, along.map((v) => v * k * d.handLen) as V3), hc));
+              const r = Math.hypot(l[0] / radii[0], l[1] / radii[1], l[2] / radii[2]);
+              if (r >= 1) continue;
+              // out along the ray from the centre (straight forward if it's dead centre)
+              const surface: V3 = r < 1e-6 ? [0, 0, radii[2]] : [l[0] / r, l[1] / r, l[2] / r];
+              const push = qRotate(hr, sub3(surface, r < 1e-6 ? [0, 0, 0] : l));
+              const depth = Math.hypot(...push);
+              if (!worst || depth > worst.depth) worst = { depth, push };
+            }
+            return worst;
+          };
+          const pL = pushFor(1);
+          const pR = pushFor(-1);
+          if ((pL?.depth ?? 0) < 1e-4 && (pR?.depth ?? 0) < 1e-4) break;
+          // two hands close together hold one thing (a staff, a cup, a guard): they move together
+          const gap = Math.hypot(...sub3(w.pos[sk.index.LeftHand], w.pos[sk.index.RightHand]));
+          const together = gap < 0.8 * (d.upperArmLen + d.foreArmLen);
+          const big = (pL?.depth ?? 0) >= (pR?.depth ?? 0) ? pL : pR;
+          const rot = { ...p.rot };
+          p = { ...p, rot };
+          for (const [s, own] of [[1, pL], [-1, pR]] as [1 | -1, typeof pL][]) {
+            const push = together ? big : own;
+            if (!push || push.depth < 1e-4) continue;
+            const S = s > 0 ? 'Left' : 'Right';
+            solveArm(sk, p, s, add3(w.pos[sk.index[`${S}Hand`]], push.push), w.rot[sk.index[`${S}Hand`]], rot, elbowNow(sk, w, s));
+          }
+        }
+        return p;
+      },
+    };
+  });
+}
+
+/**
+ * Where an elbow points now, in solveArm's elbowDir convention (x mirrored per side): moving a hand
+ * keeps its elbow on the same side instead of snapping it to the default.
+ */
+function elbowNow(sk: Skeleton, w: { pos: V3[] }, s: 1 | -1): V3 | undefined {
+  const S = s > 0 ? 'Left' : 'Right';
+  const A = w.pos[sk.index[`${S}UpperArm`]];
+  const E = w.pos[sk.index[`${S}LowerArm`]];
+  const ax = norm(sub3(w.pos[sk.index[`${S}Hand`]], A));
+  const e = sub3(E, A);
+  const k = e[0] * ax[0] + e[1] * ax[1] + e[2] * ax[2];
+  const p: V3 = [e[0] - ax[0] * k, e[1] - ax[1] * k, e[2] - ax[2] * k];
+  const l = Math.hypot(...p);
+  return l < 1e-5 ? undefined : [(p[0] / l) * s, p[1] / l, p[2] / l];
+}
+
+const add3 = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

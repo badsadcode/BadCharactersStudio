@@ -78,6 +78,8 @@ export interface Dims {
   wristR: number;
   /** superellipse exponent: 2 = ellipse, big = box */
   n: number;
+  /** depth (z) of the head's centre, when it isn't on the centre line (measured on imported models) */
+  headCZ?: number;
   eyeLine: number;
   faceScale: number;
   /** race & fine-slider extras */

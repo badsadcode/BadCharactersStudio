@@ -23,7 +23,9 @@ const key = (times: number[], vals: number[], t: number) => {
 const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 
 export function ledgeClips(kit: Kit): Clip[] {
-  const { sk, clips, grips, body, leg, drop, restHipY } = kit;
+  const { sk, clips, body, leg, drop, restHipY } = kit;
+  // hands flat on a ledge, a wall or a floor are placed just so: no turning the fist to the forearm
+  const grips: Kit['grips'] = (pose, rot, list, aware) => kit.grips(pose, rot, list.map((g) => ({ ...g, keep: true })), aware);
   const d = sk.dims;
   const u = d.u;
   const H = d.H;

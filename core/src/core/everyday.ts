@@ -21,6 +21,9 @@ const mix = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[
 
 export function everydayClips(kit: Kit): Clip[] {
   const { sk, clips, seatLegs, restHipY } = kit;
+  // a hand in an everyday action is held the way it's meant (a cup, a phone, a palm on a thigh)
+  const keep = (list: Grip[]) => list.map((g) => ({ ...g, keep: true }));
+  kit = { ...kit, grips: ((g0) => (pose, rot, list, aware) => g0(pose, rot, keep(list), aware))(kit.grips) };
   // gestures and everyday actions keep the arms out of the body (with arm room on)
   const grips: Kit['grips'] = (pose, rot, list) => kit.grips(pose, rot, list, true);
   /** with arm room: a hand coming up to the face keeps its elbow out to the side and a little

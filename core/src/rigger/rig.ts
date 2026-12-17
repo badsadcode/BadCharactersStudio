@@ -12,8 +12,9 @@ import type { Model } from './model';
 import { computeWeights } from './weights';
 import { canonicalSkeleton, computeRetarget, retargetClip, type RetargetOptions } from './retarget';
 import { plantStationaryFeet } from '../core/ik';
-import { climbContact, flatFeet, levelPelvis } from '../core/level';
+import { climbContact, flatFeet, headRoom, levelPelvis } from '../core/level';
 import { withInteractions } from '../core/interact';
+import { idleFloor, torsoProfile } from '../core/torso';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ARRAY_BUFFER = 34962;
@@ -61,12 +62,20 @@ export function prepareRig(model: Model, markers: CoreMarkers, name = 'Imported'
   // every clip is built (and its grips / IK solved) on the straightened skeleton, then played on
   // the model's own
   const canon = canonicalSkeleton(sk, rt);
-  let clips = climbContact(canon, levelPelvis(canon, withInteractions(canon, buildClips(canon)))).map((c) => retargetClip(c, sk, rt));
+  const { joints, weights } = computeWeights(model.positions, model.triangles, fitted);
+  // arm room needs the torso as it really is, measured where the straightened skeleton has it
+  // (the body rises by rt.raise when the legs straighten)
+  const torso = torsoProfile(canon, [{
+    positions: Array.from(model.positions, (v, i) => (i % 3 === 1 ? v + rt.raise : v)),
+    joints: Array.from(joints), weights: Array.from(weights), normals: [], uvs: [], indices: [],
+  }]);
+  const base = buildClips(canon);
+  idleFloor(canon, torso, base.find((c) => c.name === 'Idle')!);
+  let clips = headRoom(canon, climbContact(canon, levelPelvis(canon, withInteractions(canon, base, torso)))).map((c) => retargetClip(c, sk, rt));
   // feet on the floor stand flat, and stay exactly where they are while the body sways, as on
   // generated characters
   clips = flatFeet(sk, clips);
   if (opts.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
-  const { joints, weights } = computeWeights(model.positions, model.triangles, fitted);
   return {
     model, name, fitted, clips, joints, weights,
     options: { stance: ro.stance ?? 1, plantFeet: opts.plantFeet !== false, palms: opts.palms !== false },

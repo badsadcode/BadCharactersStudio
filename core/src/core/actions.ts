@@ -10,7 +10,7 @@
  */
 import { add, cross, DEG, lerp, norm, qChain, qMul, Quat, qRotate, qx, qy, qz, QI, scale, sub, V3 } from './math';
 import { Clip, Pose, worldPose } from './anim';
-import { frameMap, solveArm } from './hold';
+import { fistAlong, frameMap, solveArm } from './hold';
 import type { Skeleton } from './skeleton';
 import { everydayClips } from './everyday';
 import { locomotionClips } from './locomotion';
@@ -47,6 +47,9 @@ interface Grip {
   world?: boolean;
   /** out of reach? slide the grip along the tool axis until the arm can reach (hands on a shaft) */
   slide?: boolean;
+  /** the hand's turn is meant (a cup tipped to the mouth, a phone at the ear, a palm on a thigh):
+   *  no turning the fist about the axis to follow the forearm */
+  keep?: boolean;
 }
 
 export function actionClips(sk: Skeleton, clips: Clip[], torso?: TorsoProfile): Clip[] {
@@ -86,7 +89,7 @@ export function actionClips(sk: Skeleton, clips: Clip[], torso?: TorsoProfile): 
       let fingers = qRotate(R, g.fingers);
       if (Math.abs(fingers[0] * axis[0] + fingers[1] * axis[1] + fingers[2] * axis[2]) > 0.98 * Math.hypot(...fingers)) fingers = cross(axis, [0, 1, 0]);
       // the thumb IS the tool axis (exact); the fingers wrap as close to the hint as they can
-      const hand = frameMap([0, 0, 1], restDir(g.side), axis, fingers);
+      const hand0 = frameMap([0, 0, 1], restDir(g.side), axis, fingers);
       let palm = g.world ? g.at : add(ucP, qRotate(ucR, g.at));
       if (g.slide) {
         const S = g.side > 0 ? 'Left' : 'Right';
@@ -102,6 +105,8 @@ export function actionClips(sk: Skeleton, clips: Clip[], torso?: TorsoProfile): 
           palm = add(palm, scale(axis, k));
         }
       }
+      // the fist turns about the shaft to carry on from the forearm
+      const hand = g.keep ? hand0 : fistAlong(sk, { ...pose, rot }, g.side, hand0, axis, palm);
       const wrist = sub(palm, qRotate(hand, palmOff(g.side)));
       solveArm(sk, { ...pose, rot }, g.side, wrist, hand, rot, g.elbow);
       if (aware && torso) {

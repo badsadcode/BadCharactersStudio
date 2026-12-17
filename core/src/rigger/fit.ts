@@ -109,6 +109,8 @@ export function fitSkeleton(given: CoreMarkers, model: Model): Fitted {
   const chest = widthAt(hipY + 0.7 * tl);
   const waist = widthAt(hipY + 0.38 * tl);
   const hip = widthAt(hipY);
+  // the head, measured halfway up it (hands near the face, hats and masks go by this)
+  const headMid = widthAt(chinY + 0.5 * headH);
   // the clips work on straightened legs (see retarget.ts): give them the true thigh and shin
   // lengths, not the shorter vertical extent of a leg that stands a little apart
   const ankleY = avg(mk['ankle.L'][1], mk['ankle.R'][1]);
@@ -124,7 +126,7 @@ export function fitSkeleton(given: CoreMarkers, model: Model): Fitted {
   const foreArmLen = avg(len(sub(l.wr, l.el)), len(sub(r.wr, r.el)));
   const limb = 0.022 * H;
   const dims: Dims = {
-    H, u, headH, headHW: 0.07 * H, headHD: 0.075 * H, chinY, neckBaseY: mk.neck[1], neckR: 0.03 * H,
+    H, u, headH, headHW: headMid.hw, headHD: headMid.hd, headCZ: headMid.zc, chinY, neckBaseY: mk.neck[1], neckR: 0.03 * H,
     hipY: straightHipY, torsoLen: tl, shoulderY: avg(l.sh[1], r.sh[1]), shoulderX, shoulderHW: shoulderX + limb,
     chestHW: chest.hw, chestHD: chest.hd, waistHW: waist.hw, waistHD: waist.hd, hipHW: hip.hw, hipHD: hip.hd,
     belly: 0, breast: 0, pecs: 0, butt: 0, hipJX: Math.abs(bones[index.LeftUpperLeg].world[0]),

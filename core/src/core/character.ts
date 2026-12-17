@@ -19,7 +19,7 @@ import { weaponClips } from './hold';
 import { withInteractions } from './interact';
 import { spreadClips } from './spread';
 import { plantStationaryFeet } from './ik';
-import { climbContact, flatFeet, levelPelvis } from './level';
+import { climbContact, flatFeet, headRoom, levelPelvis } from './level';
 import { twistClips } from './twist';
 import { idleFloor, torsoProfile } from './torso';
 import { SCULPTED, sculptBody, voxelize } from './sculpt';
@@ -401,6 +401,8 @@ export function generateCharacter(recipe: CharacterRecipe): Character {
   clips = levelPelvis(sk, clips);
   // climbing hands on the same wall as the feet
   clips = climbContact(sk, clips);
+  // hands never inside the head (drinking, eating, a fist at the chin, on chibis and big heads)
+  clips = headRoom(sk, clips);
   // arm / leg spread: hanging limbs swing out so they don't pass through wide bodies (0 = as built)
   clips = spreadClips(sk, clips, SPREAD.arms * sv(rc.body.shape, 'armSpread'), SPREAD.legs * sv(rc.body.shape, 'legSpread'));
   // hips and torso turn toward the hands in work / fighting clips (hands and feet stay put); off = as they were
