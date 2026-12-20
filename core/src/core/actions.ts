@@ -24,6 +24,7 @@ import { rpgClips } from './rpg';
 import { reactionClips } from './deaths';
 import { hordeClips } from './horde';
 import { siegeClips } from './siege';
+import { survivorClips } from './survivor';
 import { zombieClips } from './zombies';
 import { meleeClips } from './melee';
 
@@ -312,7 +313,14 @@ export function actionClips(sk: Skeleton, clips: Clip[], torso?: TorsoProfile): 
       sprint: clip('Sprint'),
       getUp: named(reactionClips(sk, clips), 'GetUpFromFront'),
     });
-    out.push(...zombies, ...horde, ...siege, ...meleeClips(ctx));
+    const survivor = survivorClips(ctx, {
+      idle,
+      sprint: clip('Sprint'),
+      zombieIdle: zombies[0],
+      zombieBite: named(zombies, 'ZombieGrabBite'),
+      zombieDormant: named(siege, 'ZombieDormant'),
+    });
+    out.push(...zombies, ...horde, ...siege, ...survivor, ...meleeClips(ctx));
   }
 
   // ───────────────────────────────────────────────────────── one-handed sword (right hand)

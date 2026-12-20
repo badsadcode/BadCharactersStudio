@@ -153,6 +153,8 @@ describe('animation', () => {
       'ZombieIdle', 'ZombieShambleDrag', 'ZombieShambleHunched', 'ZombieLunge', 'ZombieGrabBite', 'ZombieStagger',
       'ZombieSprint', 'ZombieFeed', 'ZombieFeedDown', 'ZombieFeedUp', 'ZombieFeedOver', 'ZombieSprintLeap', 'ZombieCrawl', 'ZombieCrawlOnto', 'DeathDevoured', 'CorpseDevoured',
       'ZombieBang', 'BangDoor', 'HoldDoor', 'ZombieBangLow', 'ZombieAnkleGrab', 'AnkleGrabbed', 'ZombieTurnLeft', 'ZombieTurnRight', 'ZombieTurnAround', 'TurnStartled', 'ZombieDormant', 'ZombieRise', 'ZombieTrip', 'SprintTrip', 'ScootBack',
+      'OneHandSwing', 'OneHandOverhead', 'OneHandTired', 'KnifeStab', 'GroundFinish', 'ZombieGrabFail', 'BreakFree', 'Bitten', 'ZombieStealthKilled', 'StealthKill',
+      'WindowSashOpen', 'WindowSashClose', 'WindowHingeOpen', 'WindowHingeClose', 'SlideDoorOpen', 'SlideDoorClose', 'FenceVault', 'FenceVaultRun', 'RestSitDown', 'RestIdle', 'RestStandUp',
       'BatReady', 'BatSwing', 'Shove', 'Stomp',
       'SwordSlash', 'SwordOverhead', 'SwordThrust', 'StaffThrust', 'StaffSwing', 'StaffOverhead', 'AxeChop', 'ShovelDig',
       'Saw', 'Hammer', 'Weld', 'FishCast', 'FishIdle', 'FishReel',

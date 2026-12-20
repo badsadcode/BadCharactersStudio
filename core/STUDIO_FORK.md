@@ -185,3 +185,17 @@ having upstream, port it over deliberately, as a separate change in that repo.
 - horde.ts exports its floor kit (`floorKit`, `bridge`, `measurer`, `dedupe`).
 - deaths.ts: GetUpFromFront started with its forearms under the floor; they now lie on it.
 - tests/siege.test.ts: pops, seams, floor, walls, turns, hand-overs and the ankle grip, in four styles.
+
+## The survivor (2026-12-20)
+- `src/core/survivor.ts` (new). Fighting: OneHandSwing, OneHandOverhead, OneHandTired, KnifeStab, GroundFinish.
+  In pairs on one clock: BreakFree + ZombieGrabFail, Bitten + ZombieGrabBite, StealthKill + ZombieStealthKilled
+  (→ ZombieDormant). Each `info` says where the other body goes (`victimZ` / `zombieZ` / `killerZ`, `…Turn`).
+- WindowSashOpen / Close (slides up), WindowHingeOpen / Close, SlideDoorOpen / Close: `windowZ` / `doorZ`, what
+  moves how far, and when (`moveStart`, `moveEnd`). Hinged doors are the existing OpenDoor / CloseDoor.
+- FenceVault (standing), FenceVaultRun (Sprint → Sprint): `fenceZ`, `fenceHeight`, `travel`.
+- RestSitDown → RestIdle → RestStandUp.
+- Props: hatchet, crowbar, hunting knife (right hand, along the tool socket).
+- Floor kit (horde.ts), all opt-in: `ball` (feet turn and roll on the ball), `plant` (feet hold the hips down),
+  `own` (a hand that moves with the shoulders), `tool` (a fist round a shaft), and `easeElbows`: elbows followed as
+  an angle round the arm so they never flip, hands blended as rotations, hands kept out of their own shoulder.
+- tests/survivor.test.ts.

@@ -200,6 +200,31 @@ export function buildZone(c: WardrobeCtx) {
     out.push({ name: 'prop.bat.tape', material: 'prop.2', capStart: true, capEnd: true, lod: 'small', rings: [R(-0.146, 0.0155), R(0.085, 0.0155)] });
   }
 
+  // ───────────────────────────────────────────────────────── one-handed weapons (right hand, along the tool socket)
+  const tool = id('prop');
+  if ((tool === 'hatchet' || tool === 'crowbar' || tool === 'knife') && c.rc.mesh.exportProps) {
+    const f = handToolFrame(k.sk, -1);
+    const o = add(k.sk.bones[k.sk.index.RightHand].world, f.offset);
+    const ax = qRotate(f.rot, [0, 0, 1]);
+    const p = qRotate(f.rot, [0, 1, 0]);
+    const q = qRotate(f.rot, [1, 0, 0]);
+    const w = W(['RightHand', 1]);
+    /** a section across the shaft: `t` along it, `s` toward the fingers (the edge), half sizes a × b */
+    const R = (t: number, a: number, b = a, s = 0, n = 2) => ring(add(add(o, scale(ax, t * u)), scale(p, s * u)), p, q, a * u, b * u, n, w);
+    if (tool === 'hatchet') {
+      out.push({ name: 'prop.hatchet', material: 'prop', capStart: true, capEnd: true, rings: [R(-0.1, 0.017, 0.012), R(-0.07, 0.014, 0.011), R(0.1, 0.013, 0.01), R(0.31, 0.014, 0.011)] });
+      // the head: a block behind the shaft, thinning to a wide edge in front
+      const H = (s: number, a: number, b: number, mid = 0.265) => ring(add(add(o, scale(ax, mid * u)), scale(p, s * u)), ax, q, a * u, b * u, 6, w);
+      out.push({ name: 'prop.hatchet.head', material: 'prop.metal', capStart: true, capEnd: true, lod: 'small', rings: [H(-0.035, 0.024, 0.015), H(0.018, 0.026, 0.016), H(0.06, 0.034, 0.008, 0.26), H(0.1, 0.052, 0.0015, 0.252)] });
+    } else if (tool === 'crowbar') {
+      out.push({ name: 'prop.crowbar', material: 'prop', capStart: true, capEnd: true, rings: [R(-0.14, 0.003, 0.014, 0.012, 4), R(-0.1, 0.01, 0.01, 0, 4), R(0.36, 0.01, 0.01, 0, 4), R(0.4, 0.011, 0.01, 0.01, 4), R(0.42, 0.013, 0.011, 0.04, 4), R(0.405, 0.008, 0.013, 0.075, 4), R(0.385, 0.003, 0.015, 0.09, 4)] });
+    } else {
+      out.push({ name: 'prop.knife', material: 'prop', capStart: true, capEnd: true, rings: [R(-0.06, 0.015, 0.011), R(-0.02, 0.012, 0.01), R(0.03, 0.013, 0.01), R(0.052, 0.012, 0.009)] });
+      out.push({ name: 'prop.knife.guard', material: 'prop.metal', capStart: true, capEnd: true, lod: 'small', rings: [R(0.052, 0.024, 0.009, 0, 4), R(0.06, 0.024, 0.009, 0, 4)] });
+      out.push({ name: 'prop.knife.blade', material: 'prop.metal', capStart: true, capEnd: true, rings: [R(0.06, 0.016, 0.0025, 0, 4), R(0.15, 0.017, 0.0025, 0.001, 4), R(0.185, 0.011, 0.002, 0.004, 4), R(0.212, 0.002, 0.001, 0.009, 4)] });
+    }
+  }
+
   // ───────────────────────────────────────────────────────── fingerless gloves
   if (id('hands') === 'fingerless') {
     for (const s of sides) {

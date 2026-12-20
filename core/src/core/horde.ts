@@ -17,7 +17,7 @@ import { worldPose, type Clip, type Pose } from './anim';
 import { drift, footfalls, loose, quiver, settle, track, twitch, type Spring } from './alive';
 import { frameMap } from './hold';
 import { solveLeg } from './ik';
-import { add, cross, DEG, dot, len, norm, qAxis, qChain, qMul, qNorm, qRotate, qx, qy, qz, scale, sub, type Quat, type V3 } from './math';
+import { add, cross, DEG, dot, len, norm, qAxis, qChain, qFromTo, qMul, qNorm, qRotate, qx, qy, qz, scale, sub, type Quat, type V3 } from './math';
 import { footClip, periodic, spline, type BodyKeys, type Keys } from './natural';
 import { hangArm, neck, reachFor, type SurvivalCtx } from './zombies';
 
@@ -39,6 +39,10 @@ export interface Palm {
   elbow?: V3;
   /** 0…1: goes to the mouth instead, wherever that is */
   mouth?: number;
+  /** 1: `at` is measured from the standing shoulders and moves with them; 0: it stays where it is in the world */
+  own?: number;
+  /** 1: a fist round a tool that runs along the thumb; the wrist finds its own turn about it */
+  tool?: number;
 }
 /** an ankle in the world (x outward), the foot's pitch (+ heel up; 165 = lying on its top) and turn, and 0…1 kneeling on this knee */
 export interface Ankle {
@@ -46,6 +50,8 @@ export interface Ankle {
   pitch?: number;
   yaw?: number;
   kneel?: number;
+  /** 1: `at` is where the ankle would be with the foot flat and straight, and the foot turns and rolls on its ball */
+  ball?: number;
   /** how far the knee has fallen outward (a limp leg on the floor), deg */
   splay?: number;
 }
@@ -65,6 +71,10 @@ export interface FloorKey {
   head?: number;
   headYaw?: number;
   headRoll?: number;
+  /** 1: feet on the floor hold the hips down to where the legs can reach them */
+  plant?: number;
+  /** 1: hands keep clear of their own shoulders */
+  guard?: number;
   hL?: Palm;
   hR?: Palm;
   fL?: Ankle;
@@ -88,7 +98,7 @@ const flatten = (k: FloorKey): Flat => {
 interface Floor {
   /** build the pose for one set of numbers */
   pose: (f: Flat) => Pose;
-  clip: (name: string, T: number, keys: FloorKey[], extra?: Partial<Clip>, tweak?: (f: Flat, t: number) => void) => Clip;
+  clip: (name: string, T: number, keys: FloorKey[], extra?: Partial<Clip>, tweak?: (f: Flat, t: number) => void, easeElbows?: boolean) => Clip;
   mouth: (p: Pose) => V3;
   knee: number;
   thigh: number;
@@ -126,7 +136,10 @@ export function floorKit(ctx: SurvivalCtx): Floor {
       const F = s > 0 ? 'fL.' : 'fR.';
       const yaw = g(`${F}yaw`);
       const pitch = g(`${F}pitch`);
-      const A = clear([s * g(`${F}at.0`), g(`${F}at.1`), g(`${F}at.2`)], qMul(qy(yaw * DEG), qx(pitch * DEG)));
+      const turn = qMul(qy(yaw * DEG), qx(pitch * DEG));
+      const sole: V3 = [s * toe[0], toe[1], toe[2]];
+      const onBall = scale(sub(sole, qRotate(turn, sole)), g(`${F}ball`));
+      const A = clear(add([s * g(`${F}at.0`), g(`${F}at.1`), g(`${F}at.2`)], onBall), turn);
       // where this knee rests: a shin's length ahead of the ankle, the way the foot is turned
       const run = Math.sqrt(Math.max(0, shin * shin - (knee - A[1]) ** 2));
       const spot: V3 = [A[0] + Math.sin(yaw * DEG) * run, knee, A[2] + Math.cos(yaw * DEG) * run];
@@ -176,6 +189,24 @@ export function floorKit(ctx: SurvivalCtx): Floor {
       ];
       for (const [b, q] of own) rot[`${l.S}${b}`] = nlerp(rot[`${l.S}${b}`], q, fit);
     };
+    const plant = g('plant');
+    if (plant > 0) {
+      // (a foot that is lifting lets go of them gradually)
+      let over = 0;
+      for (const l of legs) {
+        if (l.kneel > 0) continue;
+        const H = wp.pos[sk.index[`${l.S}UpperLeg`]];
+        const reach = 0.998 * (thigh + shin);
+        const flat = Math.min(0.9 * reach, Math.hypot(l.A[0] - H[0], l.A[2] - H[2]));
+        const off = Math.max(0, l.A[1] - clear([0, 0, 0], qMul(qy(l.yaw * DEG), qx(l.pitch * DEG)))[1] - 0.001);
+        const low = Math.max(0, l.A[1] - Math.max(W('LeftFoot')[1], l.A[1] - off));
+        over = Math.max(over, H[1] - (l.A[1] + Math.sqrt(reach * reach - flat * flat)) - 5 * low);
+      }
+      if (over > 0) {
+        p.hips = [p.hips[0], p.hips[1] - plant * over, p.hips[2]];
+        wp = worldPose(sk, p);
+      }
+    }
     for (const l of legs) {
       const foot = qMul(qy(l.yaw * DEG), qx(l.pitch * DEG));
       // a limp leg rolls outward about the line from hip to ankle, foot and all
@@ -210,6 +241,9 @@ export function floorKit(ctx: SurvivalCtx): Floor {
       }
     }
     const m = mouth(p);
+    const now = worldPose(sk, p);
+    const [sL, sR] = [now.pos[sk.index.LeftUpperArm], now.pos[sk.index.RightUpperArm]];
+    const moved = sub(scale(add(sL, sR), 0.5), [0, W('LeftUpperArm')[1], W('LeftUpperArm')[2]]);
     reachFor(
       ctx,
       p,
@@ -217,7 +251,14 @@ export function floorKit(ctx: SurvivalCtx): Floor {
         const H = s > 0 ? 'hL.' : 'hR.';
         const v = (n: string, or: V3): V3 => [s * g(`${H}${n}.0`, or[0]), g(`${H}${n}.1`, or[1]), g(`${H}${n}.2`, or[2])];
         const w = g(`${H}mouth`);
-        const at = v('at', [0.2, 0.5, 0.2]);
+        let at = add(v('at', [0.2, 0.5, 0.2]), scale(moved, g(`${H}own`)));
+        if (f.guard) {
+          // a hand can't go through its own shoulder: it goes round the front of it
+          const from = s > 0 ? sL : sR;
+          const o = scale(sub(at, from), 1 / (0.5 * ctx.reach));
+          const near = 1 - dot(o, o);
+          if (near > 0) at = add(at, scale(qRotate(now.rot[sk.index.UpperChest], norm([0.3 * s, -0.15, 1])), 0.5 * ctx.reach * 1.1 * near));
+        }
         const toMouth: V3 = [m[0] + s * 0.55 * d.handLen, m[1] - 0.5 * d.handLen, m[2] + 0.1 * d.handLen];
         const e = v('elbow', [0.6, -0.6, -0.3]);
         return {
@@ -225,7 +266,7 @@ export function floorKit(ctx: SurvivalCtx): Floor {
           grip: {
             side: s,
             world: true,
-            keep: true,
+            keep: g(`${H}tool`) < 0.5,
             at: [0, 1, 2].map((i) => mix(at[i], toMouth[i], w)) as V3,
             axis: norm(v('thumb', [-1, 0.2, 0])),
             fingers: norm(v('fingers', [0, -0.4, 1])),
@@ -237,19 +278,111 @@ export function floorKit(ctx: SurvivalCtx): Floor {
     );
     return p;
   };
-  const clip: Floor['clip'] = (name, T, keys, extra = {}, tweak) => {
+  const clip: Floor['clip'] = (name, T, keys, extra = {}, tweak, easeElbows) => {
     const tracks: Record<string, Keys> = {};
+    if (easeElbows)
+      keys = keys.map((k) => {
+        const own = (h?: Palm) => (h?.at && h.own === undefined ? { ...h, own: 0 } : h);
+        return { ...k, ...(k.hL ? { hL: own(k.hL) } : {}), ...(k.hR ? { hR: own(k.hR) } : {}), guard: 1 };
+      });
     for (const k of keys) for (const [n, v] of Object.entries(flatten(k))) (tracks[n] ??= []).push([k.t, v]);
     const fns = Object.entries(tracks).map(([n, k]) => [n, k.length < 2 ? () => k[0][1] : extra.loop ? periodic([...k, [T, k[0][1]]], T) : (t: number) => spline(k, t)] as const);
+    // how each hand is turned, as a rotation: blending its fingers and thumb separately can carry one
+    // straight through the other, and the hand flips over
+    const turns = easeElbows
+      ? (['hL', 'hR'] as const).map((h) => {
+          const q: [number, Quat][] = [];
+          let fingers: V3 = [0, -0.4, 1];
+          let thumb: V3 = [-1, 0.2, 0];
+          for (const k of keys) {
+            const p = k[h];
+            if (!p?.fingers && !p?.thumb) continue;
+            fingers = p.fingers ?? fingers;
+            thumb = p.thumb ?? thumb;
+            let x = frameMap([0, 0, 1], [0, 1, 0], norm(thumb), fingers);
+            const last = q[q.length - 1]?.[1];
+            if (last && last[0] * x[0] + last[1] * x[1] + last[2] * x[2] + last[3] * x[3] < 0) x = [-x[0], -x[1], -x[2], -x[3]];
+            q.push([k.t, x]);
+          }
+          return q.length > 1 ? { h, of: [0, 1, 2, 3].map((c) => q.map(([t, x]) => [t, x[c]]) as Keys) } : undefined;
+        })
+      : [];
+    const at = (t: number): Flat => {
+      const f: Flat = {};
+      for (const [n, fn] of fns) f[n] = fn(t);
+      for (const k of turns) {
+        if (!k) continue;
+        const q = qNorm(k.of.map((c) => spline(c, t)) as Quat);
+        qRotate(q, [0, 0, 1]).forEach((v, a) => (f[`${k.h}.thumb.${a}`] = v));
+        qRotate(q, [0, 1, 0]).forEach((v, a) => (f[`${k.h}.fingers.${a}`] = v));
+      }
+      tweak?.(f, t);
+      return f;
+    };
+    // A hand that sweeps past its own shoulder has no clear side for the elbow, which then flips over in
+    // one frame. So the elbow is followed as an angle round the arm, in a frame carried along with the arm
+    // (it never degenerates), trusting the moments when its side is clear and gliding between them.
+    const N = Math.max(8, Math.round(T * 60));
+    let table: V3[][] | undefined;
+    const elbows = () => {
+      const seen = Array.from({ length: N + 1 }, (_, i) => {
+        const f = at((i / N) * T);
+        return { f, w: worldPose(sk, pose(f)) };
+      });
+      return ([1, -1] as const).map((s) => {
+        const S = s > 0 ? 'Left' : 'Right';
+        const H = s > 0 ? 'hL' : 'hR';
+        const ax: V3[] = [];
+        const ref: V3[] = [];
+        const marks: Keys = [];
+        seen.forEach(({ f, w }, i) => {
+          const arm = sub(w.pos[sk.index[`${S}Hand`]], w.pos[sk.index[`${S}UpperArm`]]);
+          const a = norm(arm);
+          const start = i ? qRotate(qFromTo(ax[i - 1], a), ref[i - 1]) : cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
+          ax.push(a);
+          ref.push(norm(sub(start, scale(a, dot(start, a)))));
+          const want = norm([0, 1, 2].map((k) => f[`${H}.elbow.${k}`] ?? [0.6, -0.6, -0.3][k]) as V3);
+          const hint: V3 = [s * want[0], want[1], want[2]];
+          const side = sub(hint, scale(a, dot(hint, a)));
+          if (i && i < N && (len(side) < 0.45 || len(arm) < 0.35 * ctx.reach)) return;
+          let angle = Math.atan2(dot(cross(a, ref[i]), side), dot(ref[i], side));
+          const last = marks.length ? marks[marks.length - 1][1] : angle;
+          angle += 2 * Math.PI * Math.round((last - angle) / (2 * Math.PI));
+          marks.push([i, angle]);
+        });
+        const line = (x: number) => {
+          let k = 0;
+          while (k < marks.length - 2 && x > marks[k + 1][0]) k++;
+          const [p, q] = [marks[k], marks[Math.min(k + 1, marks.length - 1)]];
+          return q[0] === p[0] ? p[1] : mix(p[1], q[1], Math.max(0, Math.min(1, (x - p[0]) / (q[0] - p[0]))));
+        };
+        const R = 4;
+        return ax.map((a, i) => {
+          let sum = 0;
+          let total = 0;
+          for (let j = -2 * R; j <= 2 * R; j++) {
+            const g = Math.exp(-(j * j) / (2 * R * R));
+            sum += g * line(Math.max(0, Math.min(N, i + j)));
+            total += g;
+          }
+          const v = add(scale(ref[i], Math.cos(sum / total)), scale(cross(a, ref[i]), Math.sin(sum / total)));
+          return [s * v[0], v[1], v[2]] as V3;
+        });
+      });
+    };
     return {
       name,
       duration: T,
       loop: false,
       ...extra,
       sample: (t) => {
-        const f: Flat = {};
-        for (const [n, fn] of fns) f[n] = fn(t);
-        tweak?.(f, t);
+        const f = at(t);
+        if (easeElbows) {
+          table ??= elbows();
+          const x = Math.max(0, Math.min(1, t / T)) * N;
+          const i = Math.min(N - 1, Math.floor(x));
+          (['hL', 'hR'] as const).forEach((h, k) => [0, 1, 2].forEach((a) => (f[`${h}.elbow.${a}`] = mix(table![k][i][a], table![k][i + 1][a], x - i))));
+        }
         return pose(f);
       },
     };
