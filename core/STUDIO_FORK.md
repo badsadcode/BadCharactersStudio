@@ -149,3 +149,16 @@ having upstream, port it over deliberately, as a separate change in that repo.
   can't draw the soft bulges those sliders used).
 - The pelvis still widens with the thighs and Legs attach: it has to hold the legs.
 - tests/sliders.test.ts: every slider × every style changes its own part and no other.
+
+## Zombie fight set (2026-12-20)
+- `src/core/alive.ts` (new), the shared layer for captured-looking clips: `footfalls` (a walk as a list
+  of uneven steps that never skates), `drift` / `quiver` (seeded noise that loops / dies out at the
+  ends), `twitch`, `settle`, and `loose` (bones on springs: follow-through for arms and heads).
+- `src/core/zombies.ts` (new): ZombieIdle, ZombieShambleDrag, ZombieShambleHunched, ZombieLunge,
+  ZombieGrabBite, ZombieStagger. One-shots start and end in ZombieIdle's first frame. `info` carries
+  hit / grab / bite times, the victim's distance and the shambles' speed.
+- `src/core/melee.ts` (new): BatReady, BatSwing, Shove, Stomp, with hit times and target spots.
+- natural.ts: `autoHips.ease`: a landing foot takes up the weight over a moment instead of in one frame
+  (opt-in; existing clips unchanged).
+- tests/setup.ts: a breath after every test, so long computations no longer trip the runner's own timeout.
+- "Baseball bat" in the prop slot; a "Zombies" clip category (ZombieWalk moved there); a `claw` hand shape.

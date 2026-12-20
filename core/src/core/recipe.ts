@@ -501,6 +501,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     crossbow: { label: 'Crossbow', kind: 'leather' },
     rifle: { label: 'Rifle (preview)', kind: 'metal' },
     cutlass: { label: 'Cutlass', kind: 'metal' },
+    bat: { label: 'Baseball bat', kind: 'leather', colors: ['#b98a52', '#8a5a32', '#2b2622', '#c9a26a'] },
   },
 };
 

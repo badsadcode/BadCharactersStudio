@@ -21,6 +21,8 @@ import { survivalClips } from './survival';
 import { elbowRoom, handRoom, type TorsoProfile } from './torso';
 import { fightClips, type FistSpec } from './fight';
 import { rpgClips } from './rpg';
+import { zombieClips } from './zombies';
+import { meleeClips } from './melee';
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 /** smoothed keyframes for numbers */
@@ -292,6 +294,12 @@ export function actionClips(sk: Skeleton, clips: Clip[], torso?: TorsoProfile): 
       grips: (pose, list) => grips(pose, pose.rot, list, true),
     }),
   );
+
+  // ───────────────────────────────────────────────────────── zombies, and fighting them
+  {
+    const ctx = { sk, legLen: d.hipY, reach: armReach, grips: (pose: Pose, list: Grip[]) => grips(pose, pose.rot, list, true), hold: (pose: Pose, list: Grip[]) => grips(pose, pose.rot, list) };
+    out.push(...zombieClips(ctx), ...meleeClips(ctx));
+  }
 
   // ───────────────────────────────────────────────────────── one-handed sword (right hand)
   interface Frame { t: number; at: V3; axis: V3; fingers: V3; yaw: number; lean: number; lunge: number }

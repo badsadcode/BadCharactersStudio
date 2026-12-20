@@ -12,5 +12,5 @@ export default defineConfig({
   server: { host: true },
   // BadGun is a git submodule with its own test suite (run in its own repo)
   // big character builds are slower on CI runners than locally: generous per-test time limit
-  test: { exclude: ['**/node_modules/**', 'vendor/**'], testTimeout: 60000 },
+  test: { exclude: ['**/node_modules/**', 'vendor/**'], testTimeout: 60000, setupFiles: ['./tests/setup.ts'] },
 });

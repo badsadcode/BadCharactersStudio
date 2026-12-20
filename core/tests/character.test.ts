@@ -150,6 +150,7 @@ describe('animation', () => {
       'KickLeftHigh', 'KickLeftMid', 'KickLeftLow', 'KickRightHigh', 'KickRightMid', 'KickRightLow',
       'FightStance', 'FightJab', 'FightCross', 'FightHook', 'FightUppercut', 'FightFrontKick', 'FightRoundhouse',
       'RpgTalk', 'RpgTalkAnimated', 'RpgArgue', 'RpgListen', 'RpgNodYes', 'RpgShakeNo', 'RpgBow', 'RpgThink', 'RpgLaugh', 'RpgThreaten', 'RpgSwordReady', 'RpgSwordSlash', 'RpgSwordBackslash', 'RpgSwordOverhead', 'RpgSwordThrust', 'RpgShieldBlock', 'RpgShieldBash', 'RpgSwordCombo', 'RpgGreatswordReady', 'RpgGreatswordOverhead', 'RpgGreatswordSweep', 'RpgGreatswordRising', 'RpgCastBolt', 'RpgCastArea', 'RpgChannel', 'RpgHeal', 'RpgDodgeBack', 'RpgDodgeLeft', 'RpgDodgeRight',
+      'ZombieIdle', 'ZombieShambleDrag', 'ZombieShambleHunched', 'ZombieLunge', 'ZombieGrabBite', 'ZombieStagger', 'BatReady', 'BatSwing', 'Shove', 'Stomp',
       'SwordSlash', 'SwordOverhead', 'SwordThrust', 'StaffThrust', 'StaffSwing', 'StaffOverhead', 'AxeChop', 'ShovelDig',
       'Saw', 'Hammer', 'Weld', 'FishCast', 'FishIdle', 'FishReel',
       'RideIdle', 'RideWalk', 'RideTrot', 'RideGallop', 'DriveCar', 'DriveCart', 'PushCart',

@@ -156,6 +156,7 @@ export interface HandShape {
 export const SHAPES: Record<string, HandShape> = {
   relaxed: { fingers: 0.28, thumb: 0.18 },
   open: { fingers: 0.04, thumb: 0.02 },
+  claw: { fingers: 0.42, thumb: 0.1 },
   grip: { fingers: 0.78, thumb: 0.62 },
   fist: { fingers: 1, thumb: 0.85 },
   point: { fingers: 1, index: 0.02, thumb: 0.75 },
@@ -165,8 +166,11 @@ export const SHAPES: Record<string, HandShape> = {
 const RULES: [RegExp, string | [string, string]][] = [
   [/^(Upper_)?(Punch|Fight(?!FrontKick|Roundhouse))/, 'fist'],
   [/^(Upper_)?(Point)/, ['relaxed', 'point']],
-  [/^(Upper_)?(Wave|Clap|Surrender|Stretch|Shrug|Swim|Float|Dive|WarmHands|Fall|Jump|Vault|Crawl|Prone|GetUp|Death|Corpse|GK(Ready|Dive|Catch)|SoccerCelebrate|RpgCast|RpgChannel|RpgHeal|RpgArgue|RpgTalkAnimated)/, 'open'],
-  [/^(Upper_)?(Rifle|Pistol|Weapon_|Bow|Crossbow|Sword|Staff|Axe|Shovel|Saw|Hammer|Weld|Fish|Drive|Ride|PushCart|Carry|SweepOar|PoleRaft|DropAnchor|RaiseAnchor|Climb|RockClimb|Ladder|Ledge|OpenDoor|CloseDoor|Rpg(Sword|Shield|Greatsword)|SitEat|SitDrink|Eat|Drink|Phone|Read|Craft|PourCan|PullStart|FillBottle|StirPot|SearchTrunk|OpenTrunk|CloseTrunk|EnterCar|ExitCar|GKThrow|GKPunt|SoccerThrowIn)/, 'grip'],
+  [/^(Upper_)?Stomp/, 'fist'],
+  // half-curled claws that can still take hold
+  [/^(Upper_)?Zombie(Lunge|GrabBite)/, 'claw'],
+  [/^(Upper_)?(Shove|Wave|Clap|Surrender|Stretch|Shrug|Swim|Float|Dive|WarmHands|Fall|Jump|Vault|Crawl|Prone|GetUp|Death|Corpse|GK(Ready|Dive|Catch)|SoccerCelebrate|RpgCast|RpgChannel|RpgHeal|RpgArgue|RpgTalkAnimated)/, 'open'],
+  [/^(Upper_)?(Rifle|Pistol|Weapon_|Bow|Crossbow|Sword|Staff|Axe|Shovel|Saw|Hammer|Weld|Fish|Drive|Ride|PushCart|Carry|Bat(Ready|Swing)|SweepOar|PoleRaft|DropAnchor|RaiseAnchor|Climb|RockClimb|Ladder|Ledge|OpenDoor|CloseDoor|Rpg(Sword|Shield|Greatsword)|SitEat|SitDrink|Eat|Drink|Phone|Read|Craft|PourCan|PullStart|FillBottle|StirPot|SearchTrunk|OpenTrunk|CloseTrunk|EnterCar|ExitCar|GKThrow|GKPunt|SoccerThrowIn)/, 'grip'],
 ];
 
 export function shapeFor(clip: string): [HandShape, HandShape] {

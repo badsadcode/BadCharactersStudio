@@ -8,8 +8,9 @@
  */
 import { box, KTag, tube } from './clothing';
 import { cord, patchPocket, ribbon, surfaceAt, tailor } from './detail';
-import { sampleRing } from './loft';
-import { add, norm, scale, V3 } from './math';
+import { ring, sampleRing } from './loft';
+import { handToolFrame } from './hold';
+import { add, norm, qRotate, scale, V3 } from './math';
 import { wardrobeKit, WardrobeCtx } from './military';
 
 const Z: V3 = [0, 0, 1];
@@ -182,6 +183,21 @@ export function buildZone(c: WardrobeCtx) {
       const low = frontZ(tk('ribs', 0), s * 0.62, 4 * e);
       out.push(cord(`back.strap.${s}`, mat('back', true), [[s * wid * 0.6, yc + hgt * 0.8, bz - 0.01 * u], [top.x, top.y + 0.015 * u, top.z * 0.2], [top.x, top.y, top.z], [low.x, low.y, low.z]], 0.016 * u, [bw, chestW, chestW, chestW], 0.3));
     }
+  }
+
+  // ───────────────────────────────────────────────────────── baseball bat (right hand, along the tool socket)
+  if (id('prop') === 'bat' && c.rc.mesh.exportProps) {
+    const f = handToolFrame(k.sk, -1);
+    const o = add(k.sk.bones[k.sk.index.RightHand].world, f.offset);
+    const ax = qRotate(f.rot, [0, 0, 1]);
+    const p = qRotate(f.rot, [0, 1, 0]);
+    const q = qRotate(f.rot, [1, 0, 0]);
+    const w = W(['RightHand', 1]);
+    // the left hand goes below the right one: the handle runs on past the fist
+    const R = (t: number, r: number) => ring(add(o, scale(ax, t * u)), p, q, r * u, r * u, 2, w);
+    out.push({ name: 'prop.bat', material: 'prop', capStart: true, capEnd: true, rings: [R(-0.15, 0.014), R(0.1, 0.0135), R(0.28, 0.02), R(0.42, 0.029), R(0.6, 0.032), R(0.65, 0.03), R(0.665, 0.016)] });
+    out.push({ name: 'prop.bat.knob', material: 'prop', capStart: true, capEnd: true, lod: 'small', rings: [R(-0.175, 0.016), R(-0.168, 0.023), R(-0.155, 0.023), R(-0.148, 0.014)] });
+    out.push({ name: 'prop.bat.tape', material: 'prop.2', capStart: true, capEnd: true, lod: 'small', rings: [R(-0.146, 0.0155), R(0.085, 0.0155)] });
   }
 
   // ───────────────────────────────────────────────────────── fingerless gloves

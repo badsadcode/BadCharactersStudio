@@ -18,7 +18,7 @@ import { encloseScale } from './clothing';
 import { DEG, lerp3, norm, qFromTo, qMul, qRotate, Quat, V3 } from './math';
 import type { Skeleton } from './skeleton';
 
-const WHOLE_BODY = /^(Upper_)?(Death|Fall|DropDown|Corpse|Turn|Prone|Crawl|Swim|Float|Dive|Climb|RockClimb|Ladder|Ledge|WallHug|Ride|Drive|Sit|StandUp|Sleep|GetUp|Vault|Slide|Kick|EnterCar|ExitCar|Hit|Lie|Roll|Flip|Cartwheel|Dodge|Fight|GK|Rpg(Sword|Shield|Greatsword|Cast|Dodge)|Soccer(Pass|Shot|Chip|Cross|Volley|Tackle|SlideTackle|Header|JumpHeader|Trap))/;
+const WHOLE_BODY = /^(Upper_)?(Zombie(Idle|Shamble|Lunge|GrabBite|Stagger)|Bat(Ready|Swing)|Shove|Stomp|Death|Fall|DropDown|Corpse|Turn|Prone|Crawl|Swim|Float|Dive|Climb|RockClimb|Ladder|Ledge|WallHug|Ride|Drive|Sit|StandUp|Sleep|GetUp|Vault|Slide|Kick|EnterCar|ExitCar|Hit|Lie|Roll|Flip|Cartwheel|Dodge|Fight|GK|Rpg(Sword|Shield|Greatsword|Cast|Dodge)|Soccer(Pass|Shot|Chip|Cross|Volley|Tackle|SlideTackle|Header|JumpHeader|Trap))/;
 /** a pelvis that turns or tips further than this is moving the whole body on purpose */
 const MAX_DEG = 20;
 

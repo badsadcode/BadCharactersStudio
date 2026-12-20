@@ -103,7 +103,11 @@ export interface BodyKeys {
    * in metres), and never higher than hy if it's given. This is what makes a walk rise over the
    * standing leg and dip between steps, the way legs actually move a body.
    */
-  autoHips?: { bend: Track };
+  /**
+   * `ease` (s): a foot takes up and gives up the weight over this long around each step, so the hips
+   * glide down to meet a landing foot instead of dropping the instant it's planted
+   */
+  autoHips?: { bend: Track; ease?: number };
 }
 export interface ArmKeys {
   x: Track;
@@ -119,7 +123,7 @@ export interface NaturalCtx {
 }
 
 /** keys that wrap around (a loop), so the motion flows across the loop point too */
-function periodic(k: Keys, T: number): (t: number) => number {
+export function periodic(k: Keys, T: number): (t: number) => number {
   const n = k.length;
   // the last key repeats the first (at T); extend by two keys each way, shifted by a period
   const core = k[n - 1][0] >= T - 1e-9 ? k.slice(0, -1) : k;
@@ -205,21 +209,37 @@ export function footClip(ctx: NaturalCtx, name: string, duration: number, body: 
 
   // hips that find their own height: sampled once, smoothed, then looked up
   let hyTable: Float64Array | undefined;
-  const N = Math.max(60, Math.ceil(duration * 120));
+  const N = Math.max(60, Math.ceil(duration * (body.autoHips?.ease ? 60 : 120)));
   const autoHy = (): Float64Array => {
     const raw = new Float64Array(N + 1);
+    // with `ease`: how long until (or since) each foot carries weight, in samples
+    const ease = body.autoHips!.ease ? Math.max(1, Math.round((body.autoHips!.ease / duration) * N)) : 0;
+    const away = legs.map((L) => {
+      if (!ease) return undefined;
+      const on = Array.from({ length: N + 1 }, (_, i) => v(feet[L.s].plant, (i / N) * duration) >= 0.5);
+      return on.map((_, i) => {
+        for (let k = 0; k <= ease; k++) {
+          const a = loop ? (((i - k) % N) + N) % N : Math.max(0, i - k);
+          const b = loop ? (i + k) % N : Math.min(N, i + k);
+          if (on[a] || on[b]) return k;
+        }
+        return Infinity;
+      });
+    });
     for (let i = 0; i <= N; i++) {
       const t = (i / N) * duration;
       const keyed = body.hy ? v(body.hy, t) : Infinity;
       const wp = worldPose(sk, posed(t, 0));
       let lim = Infinity;
-      for (const L of legs) {
-        if (v(feet[L.s].plant, t) < 0.5) continue;
+      for (const [li, L] of legs.entries()) {
+        const k = away[li]?.[i];
+        if (k === undefined ? v(feet[L.s].plant, t) < 0.5 : k > ease) continue;
+        const slack = k ? 0.3 * ctx.legLen * (k / ease) ** 2 : 0;
         const { target } = footTarget(L, t);
         const H = wp.pos[sk.index[`${L.S}UpperLeg`]];
         const dxz = Math.hypot(target[0] - H[0], target[2] - H[2]);
         // the highest the hip joint can be with this foot on its spot, relative to now (hy = 0)
-        lim = Math.min(lim, target[1] + Math.sqrt(Math.max(0, L.reach * L.reach - dxz * dxz)) - H[1]);
+        lim = Math.min(lim, target[1] + Math.sqrt(Math.max(0, L.reach * L.reach - dxz * dxz)) - H[1] + slack);
       }
       const y = Math.min(keyed, lim - v(body.autoHips!.bend, t));
       raw[i] = Number.isFinite(y) ? y : 0;
