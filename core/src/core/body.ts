@@ -8,7 +8,7 @@ import { Part, ring, Ring, Weights } from './loft';
 import { bodySpec } from './shell';
 import { Rng, subSeed } from './rng';
 import { add, clamp, cross, dot, lerp, norm, scale, sub, V3 } from './math';
-import type { Skeleton } from './skeleton';
+import { computeDims, type Skeleton } from './skeleton';
 import { COVERS_NOSE, STYLES, type CharacterRecipe } from './recipe';
 import { RACES } from './races';
 import { monsterParts } from './monsters';
@@ -30,6 +30,38 @@ export function limbFrame(dir: V3, upHint: V3 = Y): { p: V3; q: V3 } {
   q = norm(q);
   const p = norm(cross(q, dir));
   return { p, q };
+}
+
+/** [width, depth] scale between two scales */
+const mid = (a: [number, number], b: [number, number], t: number): [number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+/** sliders that size one stretch of the body */
+const OWN_SLIDERS = { thighs: 0, calves: 0, upperArms: 0, forearms: 0, joints: 0, hips: 0, hipJoints: 0, waist: 0, belly: 0, glutes: 0, chest: 0, bust: 0, shoulders: 0 };
+/**
+ * How much each stretch of the body is scaled by its own sliders, and the dims without them:
+ * `d0` (limbs), `t0` (torso: also without Leg thickness, which widens the pelvis but not the chest).
+ */
+function partScales(rc: CharacterRecipe, d: Skeleton['dims']) {
+  const neutral = (extra: object) => computeDims({ ...rc, body: { ...rc.body, shape: { ...rc.body.shape, ...OWN_SLIDERS, ...extra } } });
+  const d0 = neutral({});
+  const t0 = neutral({ legThickness: 0 });
+  const thigh = d.thighR / d0.thighR;
+  const calf = d.calfR / d0.calfR;
+  const upper = d.upperArmR / d0.upperArmR;
+  const fore = d.foreArmR / d0.foreArmR;
+  return {
+    d0,
+    t0,
+    k: {
+      thigh, calf, upper, fore,
+      // a joint sits between its two neighbours
+      knee: (thigh + calf) / 2,
+      elbow: (upper + fore) / 2,
+      joint: d.kneeR / d0.kneeR,
+      hip: [d.hipHW / t0.hipHW, d.hipHD / t0.hipHD] as [number, number],
+      waist: [d.waistHW / t0.waistHW, d.waistHD / t0.waistHD] as [number, number],
+      chest: [d.chestHW / t0.chestHW, d.chestHD / t0.chestHD] as [number, number],
+    },
+  };
 }
 
 export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
@@ -403,8 +435,13 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
   // straight limbs (newer styles): replace the anatomical bead-and-bulb profile (pinched knee, bulging
   // calf, pinched ankle: the "fancy table leg" look) with one clean taper per segment.
   // Ring positions, tags and skin weights are untouched, so bending and clothing behave the same.
+  // Every size a style derives from several others (one thickness per limb, a pillar torso, a shin no
+  // thinner than x% of the thigh) comes from the NEUTRAL body `d0`; each slider then scales only its
+  // own stretch (see partScales). So Thighs never moves the calves, and no slider is swallowed.
+  const { d0, t0, k } = partScales(rc, d);
+  const blockTorso = !!(st.uniform || st.segmented);
   if (st.straightLimbs || st.uniform) {
-    const taper = (part: Part, along: (r: Ring) => number, segs: [string, number][], depth: number) => {
+    const taper = (part: Part, along: (r: Ring) => number, segs: [string, number][], depth: number, own: Record<string, number>) => {
       const at = (tag: string) => along(part.rings.find((r) => r.tag === tag)!);
       const keys = segs.map(([tag, rad]) => [at(tag), rad] as [number, number]);
       const radiusAt = (x: number) => {
@@ -416,7 +453,7 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
         const x = along(r);
         // the hidden root ring inside the torso / the end ring inside the foot or hand keep their tuck
         const tuck = r.tag === 'top' ? 0.85 : 1;
-        const a = radiusAt(x) * tuck;
+        const a = radiusAt(x) * tuck * (own[r.tag ?? ''] ?? 1);
         return { ...r, a, b: a * depth, fb: 0, bb: 0 };
       });
     };
@@ -424,26 +461,47 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       const leg = parts[`leg.${s}`];
       const hipY = leg.rings[0].c[1];
       // uniform: one constant thickness from hip to ankle (no taper at all)
-      const legR = lerp(d.thighR, d.calfR, 0.5);
-      const thigh = st.uniform ? legR : d.thighR;
-      const knee = st.uniform ? legR : lerp(d.thighR, d.ankleR, 0.42);
-      const ankle = st.uniform ? legR : Math.max(d.ankleR, d.thighR * 0.5);
-      taper(leg, (r) => hipY - r.c[1], [['thighTop', thigh], ['knee', knee], ['ankle', ankle], ['end', ankle * 1.02]], 1);
+      const legR = lerp(d0.thighR, d0.calfR, 0.5);
+      const thigh = st.uniform ? legR : d0.thighR;
+      const knee = st.uniform ? legR : lerp(d0.thighR, d0.ankleR, 0.42);
+      const ankle = st.uniform ? legR : Math.max(d0.ankleR, d0.thighR * 0.5);
+      // a box shin keeps its thickness down to the ankle; a tapering one runs out into it
+      const ankleK = (st.uniform ? k.calf : 1) * k.joint;
+      taper(leg, (r) => hipY - r.c[1], [['thighTop', thigh], ['knee', knee], ['ankle', ankle], ['end', ankle * 1.02]], 1, {
+        top: k.thigh, thighTop: k.thigh, midThigh: k.thigh, vastus: k.thigh, aboveKnee: k.thigh,
+        knee: k.knee * k.joint,
+        belowKnee: k.calf, calf: k.calf, shin: st.uniform ? k.calf : lerp(k.calf, ankleK, 0.5), ankle: ankleK, end: ankleK,
+      });
       const arm = parts[`arm.${s}`];
       const root = arm.rings[0].c;
       const am = s === 'L' ? d.armL : d.armR;
-      const armR = lerp(d.upperArmR, d.foreArmR, 0.5) * am;
-      const upper = st.uniform ? armR : Math.max(d.upperArmR, d.deltR * 0.88) * am;
-      const elbow = st.uniform ? armR : lerp(d.upperArmR, d.wristR, 0.4) * am;
-      const wrist = st.uniform ? armR : Math.max(d.wristR, d.upperArmR * 0.55) * am ** 0.8;
-      taper(arm, (r) => Math.hypot(r.c[0] - root[0], r.c[1] - root[1], r.c[2] - root[2]), [['shoulder', upper], ['elbow', elbow], ['wrist', wrist], ['end', wrist * 0.96]], 0.92);
+      const armR = lerp(d0.upperArmR, d0.foreArmR, 0.5) * am;
+      const upper = st.uniform ? armR : Math.max(d0.upperArmR, d0.deltR * 0.88) * am;
+      const elbow = st.uniform ? armR : lerp(d0.upperArmR, d0.wristR, 0.4) * am;
+      const wrist = st.uniform ? armR : Math.max(d0.wristR, d0.upperArmR * 0.55) * am ** 0.8;
+      const wristK = (st.uniform ? k.fore : 1) * k.joint;
+      taper(arm, (r) => Math.hypot(r.c[0] - root[0], r.c[1] - root[1], r.c[2] - root[2]), [['shoulder', upper], ['elbow', elbow], ['wrist', wrist], ['end', wrist * 0.96]], 0.92, {
+        top: k.upper, shoulder: k.upper, deltoid: k.upper, bicep: k.upper, aboveElbow: k.upper,
+        elbow: k.elbow * k.joint,
+        belowElbow: k.fore, forearm: k.fore, wristUp: st.uniform ? k.fore : lerp(k.fore, wristK, 0.5), wrist: wristK, end: wristK,
+      });
     }
     if (st.uniform) {
       // a straight pillar torso: hips to chest the same block, no pinched waist, no belly bulge
-      const A = Math.max(d.hipHW, d.chestHW * 0.96);
-      const B = Math.max(d.hipHD, d.chestHD);
-      const pillar = new Set(['hip', 'lowWaist', 'waist', 'ribs', 'chest', 'armpit']);
-      parts.torso.rings = parts.torso.rings.map((r) => (pillar.has(r.tag ?? '') ? { ...r, a: A, b: B, fb: r.tag === 'chest' || r.tag === 'armpit' ? r.fb : 0, bb: 0 } : r));
+      const A = Math.max(t0.hipHW, t0.chestHW * 0.96);
+      const B = Math.max(t0.hipHD, t0.chestHD);
+      const own: Record<string, [number, number]> = {
+        hip: k.hip,
+        lowWaist: mid(k.hip, k.waist, 0.5),
+        waist: k.waist,
+        ribs: mid(k.waist, k.chest, 0.65),
+        chest: k.chest,
+        armpit: k.chest,
+      };
+      parts.torso.rings = parts.torso.rings.map((r) => {
+        const o = own[r.tag ?? ''];
+        return o ? { ...r, a: A * o[0], b: B * o[1], fb: r.tag === 'chest' || r.tag === 'armpit' ? r.fb : 0, bb: 0 } : r;
+      });
     }
   }
 
@@ -459,14 +517,14 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
     };
     const sq = (R: number, depth = 1) => ({ a: R, b: R * depth });
     for (const s of [1, -1]) {
-      const k = s > 0 ? 'L' : 'R';
+      const sd = s > 0 ? 'L' : 'R';
       const side = s > 0 ? 'Left' : 'Right';
       const UL = `${side}UpperLeg`, LL = `${side}LowerLeg`, FT = `${side}Foot`;
       // legs: thigh block, knee hinge, shin block, ankle hinge (into the foot)
-      const leg = parts[`leg.${k}`];
-      const Rt = Math.max(d.thighR * 0.9, d.calfR);
-      const Rs = Math.max(d.calfR * 0.95, d.thighR * 0.74);
-      const Rk = Math.min(Rt, Rs) * notch;
+      const leg = parts[`leg.${sd}`];
+      const Rt = Math.max(d0.thighR * 0.9, d0.calfR) * k.thigh;
+      const Rs = Math.max(d0.calfR * 0.95, d0.thighR * 0.74) * k.calf;
+      const Rk = Math.min(Rt, Rs) * notch * k.joint;
       const ck = Math.max(0.012 * u, (Math.min(Rt, Rs) - Rk) * 0.7);
       const at = (y: number) => (r: Ring): V3 => [r.c[0], y, r.c[2]];
       set(leg, 'thighTop', () => ({ ...sq(Rt), w: W([UL, 1]) }));
@@ -477,10 +535,10 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       set(leg, 'calf', () => ({ ...sq(Rs), w: W([LL, 1]) }));
       set(leg, 'shin', () => ({ ...sq(Rs), w: W([LL, 1]) }));
       set(leg, 'ankle', () => ({ ...sq(Rs), w: W([LL, 1]) }));
-      set(leg, 'end', () => ({ ...sq(Math.max(d.ankleR, Rs * notch)), w: W([FT, 1]) }));
+      set(leg, 'end', () => ({ ...sq(Math.max(d0.ankleR, (Rs / k.calf) * notch) * k.calf * k.joint), w: W([FT, 1]) }));
 
       // arms: shoulder hinge, upper-arm block, elbow hinge, forearm block, wrist hinge (into the hand)
-      const arm = parts[`arm.${k}`];
+      const arm = parts[`arm.${sd}`];
       const am = s > 0 ? d.armL : d.armR;
       const SH = `${side}Shoulder`, UA = `${side}UpperArm`, LA = `${side}LowerArm`, HA = `${side}Hand`;
       const sh = sk.bones[sk.index[UA]].world;
@@ -488,9 +546,9 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       const wr = sk.bones[sk.index[HA]].world;
       const dir: V3 = [d.armDir[0] * s, d.armDir[1], 0];
       const along = (o: V3, t: number) => () => ({ c: add(o, scale(dir, t)) });
-      const Ru = Math.max(d.upperArmR, d.foreArmR) * am;
-      const Rf = Math.max(d.foreArmR, d.upperArmR * 0.8) * am;
-      const Re = Math.min(Ru, Rf) * notch;
+      const Ru = Math.max(d0.upperArmR, d0.foreArmR) * am * k.upper;
+      const Rf = Math.max(d0.foreArmR, d0.upperArmR * 0.8) * am * k.fore;
+      const Re = Math.min(Ru, Rf) * notch * k.joint;
       const ce = Math.max(0.01 * u, (Math.min(Ru, Rf) - Re) * 0.7);
       const dp = 0.92;
       set(arm, 'shoulder', () => ({ ...sq(Ru * lerp(notch, 1, 0.4), dp), w: W([SH, 0.35], [UA, 0.65]) }));
@@ -501,22 +559,46 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       set(arm, 'belowElbow', () => ({ ...sq(Rf, dp), ...along(el, ce)(), w: W([LA, 1]) }));
       set(arm, 'forearm', () => ({ ...sq(Rf, dp), w: W([LA, 1]) }));
       set(arm, 'wristUp', () => ({ ...sq(Rf, dp), ...along(wr, -ce)(), w: W([LA, 1]) }));
-      set(arm, 'wrist', () => ({ ...sq(Rf * notch, dp), w: W([LA, 0.5], [HA, 0.5]) }));
-      set(arm, 'end', () => ({ ...sq(Rf * notch, dp), w: W([HA, 1]) }));
+      set(arm, 'wrist', () => ({ ...sq(Rf * notch * k.joint, dp), w: W([LA, 0.5], [HA, 0.5]) }));
+      set(arm, 'end', () => ({ ...sq(Rf * notch * k.joint, dp), w: W([HA, 1]) }));
     }
     // torso: a pelvis block and a chest block with a waist hinge between them
     const torso = parts.torso;
     const wy = hy + 0.38 * tl;
-    const PA = d.hipHW, PB = d.hipHD;
-    const CA = Math.max(d.chestHW, d.hipHW * 0.95), CB = Math.max(d.chestHD, d.hipHD * 0.95);
+    const PA0 = t0.hipHW, PB0 = t0.hipHD;
+    const CA0 = Math.max(t0.chestHW, t0.hipHW * 0.95), CB0 = Math.max(t0.chestHD, t0.hipHD * 0.95);
+    const PA = PA0 * k.hip[0], PB = PB0 * k.hip[1];
+    const CA = CA0 * k.chest[0], CB = CB0 * k.chest[1];
     const cw = Math.max(0.012 * u, Math.min(PB, CB) * (1 - notch) * 0.7);
     const ty = (y: number) => (r: Ring): Partial<Ring> => ({ c: [r.c[0], y, r.c[2]] });
     set(torso, 'hip', () => ({ a: PA, b: PB, w: W(['Hips', 1]) }));
     set(torso, 'lowWaist', (r) => ({ a: PA, b: PB, ...ty(wy - cw)(r), w: W(['Hips', 1]) }));
-    set(torso, 'waist', () => ({ a: Math.min(PA, CA) * lerp(notch, 1, 0.45), b: Math.min(PB, CB) * lerp(notch, 1, 0.45), w: W(['Spine', 1]) }));
+    set(torso, 'waist', () => ({ a: Math.min(PA0, CA0) * lerp(notch, 1, 0.45) * k.waist[0], b: Math.min(PB0, CB0) * lerp(notch, 1, 0.45) * k.waist[1], w: W(['Spine', 1]) }));
     set(torso, 'ribs', (r) => ({ a: CA, b: CB, ...ty(wy + cw)(r), w: W(['Chest', 1]) }));
     set(torso, 'chest', (r) => ({ a: CA, b: CB, fb: r.fb, fbDouble: r.fbDouble }));
     set(torso, 'armpit', (r) => ({ a: CA, b: CB * 0.97, fb: (r.fb ?? 0) * 0.6, fbDouble: r.fbDouble }));
+  }
+
+  // Belly, Bust / pecs, Glutes and Chest depth shape soft bulges, which boxes don't draw (4 corners)
+  // and block torsos flatten. There the slider's share moves the whole face of the block instead.
+  if (st.section === 'box' || blockTorso) {
+    const belly = d.belly - t0.belly;
+    const bust = d.breast + d.pecs - t0.breast - t0.pecs;
+    const butt = d.butt - t0.butt;
+    const front: Record<string, number> = { lowWaist: belly * 0.75, waist: belly, ribs: belly * 0.45 + (d.breast - t0.breast) * 0.25, chest: bust, armpit: bust * 0.35 };
+    const rear: Record<string, number> = { crotch: butt * 0.6, hip: butt, lowWaist: butt * 0.35 };
+    parts.torso.rings = parts.torso.rings.map((r) => {
+      const f = front[r.tag ?? ''] ?? 0;
+      const h = rear[r.tag ?? ''] ?? 0;
+      if (!f && !h) return r;
+      return {
+        ...r,
+        b: Math.max(r.b * 0.2, r.b + (f + h) / 2),
+        c: [r.c[0], r.c[1], r.c[2] + (f - h) / 2] as V3,
+        fb: r.fb ? Math.max(0, r.fb - f) : r.fb,
+        bb: r.bb ? Math.max(0, r.bb - h) : r.bb,
+      };
+    });
   }
 
   // visible joints (Mannequin: wooden balls, Action Figure: toy pegs). Each is skinned 100% to the
@@ -538,10 +620,10 @@ export function buildBody(rc: CharacterRecipe, sk: Skeleton): PartMap {
       const dir: V3 = [d.armDir[0] * s, d.armDir[1], 0];
       const bend = cross([0, 0, 1], dir); // elbows and wrists bend about this axis
       J(`joint.shoulder.${side}`, `${side}UpperArm`, d.deltR * 1.08, dir);
-      J(`joint.elbow.${side}`, `${side}LowerArm`, d.elbowR * 1.18, bend);
+      J(`joint.elbow.${side}`, `${side}LowerArm`, d.elbowR * 1.18 * k.elbow, bend);
       J(`joint.wrist.${side}`, `${side}Hand`, d.wristR * 1.12, bend);
       J(`joint.hip.${side}`, `${side}UpperLeg`, d.thighR * 0.95, X);
-      J(`joint.knee.${side}`, `${side}LowerLeg`, d.kneeR * 1.2, X);
+      J(`joint.knee.${side}`, `${side}LowerLeg`, d.kneeR * 1.2 * k.knee, X);
       J(`joint.ankle.${side}`, `${side}Foot`, d.ankleR * 1.15, X);
     }
   }

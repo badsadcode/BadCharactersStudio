@@ -139,3 +139,13 @@ having upstream, port it over deliberately, as a separate change in that repo.
   two tones); clothing.ts builds no beard geometry in painted styles except the long beard's
   hanging part. Full-head masks hide the painted beard too.
 - gltf.ts: the painted skin uses the crisp no-mipmap sampler, so atlas tiles never bleed.
+
+## Independent body sliders (2026-12-20)
+- body.ts `partScales`: sizes a style derives from several others (one thickness per limb, a pillar
+  torso, a shin no thinner than x% of the thigh) come from the neutral body; each slider then scales
+  only its own stretch. Thighs / Calves, Upper arms / Forearms, Joints, Shoulders, Waist and Hips
+  are independent in every style. Bodies with no shape sliders set are unchanged.
+- Box and block torsos: Belly, Bust / pecs, Glutes and Chest depth move the block's face (boxes
+  can't draw the soft bulges those sliders used).
+- The pelvis still widens with the thighs and Legs attach: it has to hold the legs.
+- tests/sliders.test.ts: every slider × every style changes its own part and no other.
