@@ -931,25 +931,48 @@ export function fullPose(sk: Skeleton, p: Pose): Record<string, Quat> {
 
 /** forward kinematics: world position + rotation of every bone for a pose */
 export function worldPose(sk: Skeleton, p: Pose): { pos: V3[]; rot: Quat[] } {
-  const pos: V3[] = [];
-  const rot: Quat[] = [];
-  sk.bones.forEach((b, i) => {
-    const parentW: V3 = b.parent >= 0 ? sk.bones[b.parent].world : [0, 0, 0];
-    let t: V3 = [b.world[0] - parentW[0], b.world[1] - parentW[1], b.world[2] - parentW[2]];
-    if (b.name === (sk.moveBone ?? 'Hips')) t = [t[0] + p.hips[0], t[1] + p.hips[1], t[2] + p.hips[2]];
-    if (p.trans?.[b.name]) t = p.trans[b.name];
+  // the innermost loop of every clip: written out flat, with nothing allocated but the result
+  const bones = sk.bones;
+  const n = bones.length;
+  const pos: V3[] = new Array(n);
+  const rot: Quat[] = new Array(n);
+  const move = sk.moveBone ?? 'Hips';
+  for (let i = 0; i < n; i++) {
+    const b = bones[i];
+    const at = b.world;
     const lq = p.rot[b.name] ?? QI;
-    if (b.parent < 0) {
-      pos.push(t);
-      rot.push(lq);
-    } else {
-      const P = pos[b.parent];
-      const r = qRotate(rot[b.parent], t);
-      pos.push([P[0] + r[0], P[1] + r[1], P[2] + r[2]]);
-      rot.push(qMul(rot[b.parent], lq));
+    let x = at[0], y = at[1], z = at[2];
+    if (b.parent >= 0) {
+      const w = bones[b.parent].world;
+      x -= w[0];
+      y -= w[1];
+      z -= w[2];
     }
-    void i;
-  });
+    if (b.name === move) {
+      x += p.hips[0];
+      y += p.hips[1];
+      z += p.hips[2];
+    }
+    const own = p.trans?.[b.name];
+    if (own) {
+      x = own[0];
+      y = own[1];
+      z = own[2];
+    }
+    if (b.parent < 0) {
+      pos[i] = [x, y, z];
+      rot[i] = lq;
+      continue;
+    }
+    const P = pos[b.parent];
+    const q = rot[b.parent];
+    const qX = q[0], qY = q[1], qZ = q[2], qW = q[3];
+    const tx = 2 * (qY * z - qZ * y);
+    const ty = 2 * (qZ * x - qX * z);
+    const tz = 2 * (qX * y - qY * x);
+    pos[i] = [P[0] + x + qW * tx + qY * tz - qZ * ty, P[1] + y + qW * ty + qZ * tx - qX * tz, P[2] + z + qW * tz + qX * ty - qY * tx];
+    rot[i] = lq === QI ? [qX, qY, qZ, qW] : qMul(q, lq);
+  }
   return { pos, rot };
 }
 

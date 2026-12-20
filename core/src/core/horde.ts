@@ -15,9 +15,10 @@
  */
 import { worldPose, type Clip, type Pose } from './anim';
 import { drift, footfalls, loose, quiver, settle, track, twitch, type Spring } from './alive';
+import { followElbow } from './elbow';
 import { frameMap } from './hold';
 import { solveLeg } from './ik';
-import { add, cross, DEG, dot, len, norm, qAxis, qChain, qFromTo, qMul, qNorm, qRotate, qx, qy, qz, scale, sub, type Quat, type V3 } from './math';
+import { add, cross, DEG, dot, len, norm, qAxis, qChain, qMul, qNorm, qRotate, qx, qy, qz, scale, sub, type Quat, type V3 } from './math';
 import { footClip, periodic, spline, type BodyKeys, type Keys } from './natural';
 import { hangArm, neck, reachFor, type SurvivalCtx } from './zombies';
 
@@ -240,7 +241,8 @@ export function floorKit(ctx: SurvivalCtx): Floor {
         rot[`${l.S}Foot`] = qMul(inv(qMul(turned(a1), shinWas)), footWas);
       }
     }
-    const m = mouth(p);
+    // (only looked up when a hand is going there)
+    const m: V3 = g('hL.mouth') || g('hR.mouth') ? mouth(p) : [0, 0, 0];
     const now = worldPose(sk, p);
     const [sL, sR] = [now.pos[sk.index.LeftUpperArm], now.pos[sk.index.RightUpperArm]];
     const moved = sub(scale(add(sL, sR), 0.5), [0, W('LeftUpperArm')[1], W('LeftUpperArm')[2]]);
@@ -319,9 +321,7 @@ export function floorKit(ctx: SurvivalCtx): Floor {
       tweak?.(f, t);
       return f;
     };
-    // A hand that sweeps past its own shoulder has no clear side for the elbow, which then flips over in
-    // one frame. So the elbow is followed as an angle round the arm, in a frame carried along with the arm
-    // (it never degenerates), trusting the moments when its side is clear and gliding between them.
+    // where the elbows go over the whole clip, worked out once (see elbow.ts)
     const N = Math.max(8, Math.round(T * 60));
     let table: V3[][] | undefined;
     const elbows = () => {
@@ -332,42 +332,15 @@ export function floorKit(ctx: SurvivalCtx): Floor {
       return ([1, -1] as const).map((s) => {
         const S = s > 0 ? 'Left' : 'Right';
         const H = s > 0 ? 'hL' : 'hR';
-        const ax: V3[] = [];
-        const ref: V3[] = [];
-        const marks: Keys = [];
-        seen.forEach(({ f, w }, i) => {
+        const frames = seen.map(({ f, w }, i) => {
           const arm = sub(w.pos[sk.index[`${S}Hand`]], w.pos[sk.index[`${S}UpperArm`]]);
-          const a = norm(arm);
-          const start = i ? qRotate(qFromTo(ax[i - 1], a), ref[i - 1]) : cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
-          ax.push(a);
-          ref.push(norm(sub(start, scale(a, dot(start, a)))));
+          const axis = norm(arm);
           const want = norm([0, 1, 2].map((k) => f[`${H}.elbow.${k}`] ?? [0.6, -0.6, -0.3][k]) as V3);
           const hint: V3 = [s * want[0], want[1], want[2]];
-          const side = sub(hint, scale(a, dot(hint, a)));
-          if (i && i < N && (len(side) < 0.45 || len(arm) < 0.35 * ctx.reach)) return;
-          let angle = Math.atan2(dot(cross(a, ref[i]), side), dot(ref[i], side));
-          const last = marks.length ? marks[marks.length - 1][1] : angle;
-          angle += 2 * Math.PI * Math.round((last - angle) / (2 * Math.PI));
-          marks.push([i, angle]);
+          const side = sub(hint, scale(axis, dot(hint, axis)));
+          return { axis, side: i && i < N && (len(side) < 0.45 || len(arm) < 0.35 * ctx.reach) ? undefined : side };
         });
-        const line = (x: number) => {
-          let k = 0;
-          while (k < marks.length - 2 && x > marks[k + 1][0]) k++;
-          const [p, q] = [marks[k], marks[Math.min(k + 1, marks.length - 1)]];
-          return q[0] === p[0] ? p[1] : mix(p[1], q[1], Math.max(0, Math.min(1, (x - p[0]) / (q[0] - p[0]))));
-        };
-        const R = 4;
-        return ax.map((a, i) => {
-          let sum = 0;
-          let total = 0;
-          for (let j = -2 * R; j <= 2 * R; j++) {
-            const g = Math.exp(-(j * j) / (2 * R * R));
-            sum += g * line(Math.max(0, Math.min(N, i + j)));
-            total += g;
-          }
-          const v = add(scale(ref[i], Math.cos(sum / total)), scale(cross(a, ref[i]), Math.sin(sum / total)));
-          return [s * v[0], v[1], v[2]] as V3;
-        });
+        return followElbow(frames, 4).map((v): V3 => [s * v[0], v[1], v[2]]);
       });
     };
     return {

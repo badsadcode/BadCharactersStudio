@@ -417,7 +417,7 @@ describe('apocalypse', () => {
         expect(ch.stats.triangles).toBeLessThan(5000);
       }
     }
-  }, 60000);
+  }, 180_000); // a dozen whole characters, every clip exported
   it('mutants are lopsided: one arm is much bigger than the other', () => {
     const rc = randomRecipe(17, 'stylized', 'mutant', 'mutant');
     const sk = buildSkeleton(rc);
@@ -448,7 +448,7 @@ describe("Boxy style (Noor's bevelled rectangular anatomy)", () => {
       expect(r.issues.numWarnings, race).toBe(0);
       expect(ch.stats.triangles, race).toBeLessThan(5000);
     }
-  });
+  }, 180_000); // a dozen whole characters, every clip exported
 });
 
 describe('body shape sliders', () => {

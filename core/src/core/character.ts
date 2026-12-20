@@ -16,6 +16,7 @@ import { addPropBones } from './props';
 import { CharacterRecipe, COVERS_HEAD, GARMENTS, MaterialKind, SlotId, SLOTS, STYLES } from './recipe';
 import { assignSkinAtlas, paintSkinAtlas } from './skinpaint';
 import { buildSkeleton, computeDims, Skeleton } from './skeleton';
+import { gunClips } from './guns';
 import { weaponClips } from './hold';
 import { withInteractions } from './interact';
 import { spreadClips } from './spread';
@@ -57,6 +58,7 @@ export const UPPER_LAYERS = [
   'Wave', 'Talk', 'Eat', 'Drink', 'Point', 'Shrug', 'Clap', 'CrossArms', 'Listen', 'HandsInPockets', 'ScratchHead', 'CheckWatch',
   'Yawn', 'PhoneCall', 'PhoneText', 'Read', 'KnockDoor', 'CarryBagIdle', 'CarryDuffleIdle', 'CarryBoxIdle', 'CarryLantern',
   'RifleAim', 'RifleReady', 'PistolAim', 'PistolReady', 'BowShoot', 'CrossbowShoot', 'Punch',
+  'RifleFire', 'RifleFireAuto', 'RifleReload', 'RifleJam', 'PistolFire', 'PistolReload', 'PistolJam',
 ];
 
 export interface Primitive {
@@ -434,6 +436,7 @@ export function generateCharacter(recipe: CharacterRecipe): Character {
     if (weapon) {
       // the weapon's own aim / ready clips replace the generic ones (same names) or join them
       const wc = weaponClips(sk, clips, weapon.hold);
+      wc.push(...gunClips(sk, wc, weapon.hold, torso));
       const names = new Set(wc.map((c) => c.name));
       const rest = clips.filter((c) => !names.has(c.name) && c.name !== 'RestPose');
       clips = [...rest, ...wc, ...clips.filter((c) => c.name === 'RestPose')];

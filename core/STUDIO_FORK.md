@@ -199,3 +199,20 @@ having upstream, port it over deliberately, as a separate change in that repo.
   `own` (a hand that moves with the shoulders), `tool` (a fist round a shaft), and `easeElbows`: elbows followed as
   an angle round the arm so they never flip, hands blended as rotations, hands kept out of their own shoulder.
 - tests/survivor.test.ts.
+
+## Guns (2026-12-20)
+- `src/core/guns.ts` (new), for characters holding a BadGun weapon: PistolFire, PistolReload, PistolJam;
+  RifleFire, RifleFireAuto (loop), RifleReload, RifleJam, RifleButt for any long gun. They start and end exactly
+  in that weapon's own PistolAim / RifleAim. Fire, auto, reload and jam are also upper-body layers (`Upper_…`).
+- Each fits the weapon: magazines swapped, bolts and pumps worked after the shot, tubes and cylinders loaded round
+  by round, shotguns broken open, crossbows drawn. Full auto only for guns that cycle themselves.
+- In step with the weapon's own clip: play `Weapon_<weaponClip>` from `weaponStart` at speed `weaponRate`
+  (and `cycleClip` / `cycleStart` / `cycleRate` after a shot). `info` also has shotTime, magOut, magIn, rounds, racks.
+- badgun.ts / hold.ts: a hold now knows the weapon's part positions (`parts`) and its Reload and Cycle clips.
+- tests/guns.test.ts: every archetype, ends in the aim, pops, hand on the magazine, gun clear of the head.
+- The Studio has a Gun card on the Clothing page; its viewport plays the gun's own parts in step with the body.
+
+## Faster poses (2026-12-20)
+- math.ts / anim.ts: `worldPose`, `qRotate`, `qMul`, `qNorm` and `len` written out flat, without scratch arrays or
+  Math.hypot. Same results; a full export of ~360 clips went from 4.3 s to 2.9 s, generating from 0.73 s to 0.40 s.
+- `src/core/elbow.ts` (new): `followElbow`, an elbow's side over a whole clip without flips (floor kit, guns).

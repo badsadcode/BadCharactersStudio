@@ -7,7 +7,8 @@ export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
 export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+// (plain square roots, not Math.hypot, and no scratch arrays: every clip runs through these thousands of times)
+export const len = (a: V3) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 export const norm = (a: V3): V3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -32,8 +33,8 @@ export const qy = (a: number) => qAxis([0, 1, 0], a);
 export const qz = (a: number) => qAxis([0, 0, 1], a);
 /** a·b — apply b first, then a (both in the parent frame). */
 export function qMul(a: Quat, b: Quat): Quat {
-  const [ax, ay, az, aw] = a;
-  const [bx, by, bz, bw] = b;
+  const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+  const bx = b[0], by = b[1], bz = b[2], bw = b[3];
   return [
     aw * bx + ax * bw + ay * bz - az * by,
     aw * by - ax * bz + ay * bw + az * bx,
@@ -44,12 +45,15 @@ export function qMul(a: Quat, b: Quat): Quat {
 /** Compose many: qChain(a, b, c) = a·b·c (c applied first). */
 export const qChain = (...qs: Quat[]) => qs.reduce((acc, q) => qMul(acc, q), QI);
 export function qRotate(q: Quat, v: V3): V3 {
-  const u: V3 = [q[0], q[1], q[2]];
-  const t = scale(cross(u, v), 2);
-  return add(add(v, scale(t, q[3])), cross(u, t));
+  const x = q[0], y = q[1], z = q[2], w = q[3];
+  const a = v[0], b = v[1], c = v[2];
+  const tx = 2 * (y * c - z * b);
+  const ty = 2 * (z * a - x * c);
+  const tz = 2 * (x * b - y * a);
+  return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
 }
 export function qNorm(q: Quat): Quat {
-  const l = Math.hypot(...q) || 1;
+  const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) || 1;
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 }
 /** shortest-arc rotation taking unit vector a onto unit vector b */

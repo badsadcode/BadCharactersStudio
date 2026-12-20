@@ -17,6 +17,7 @@ import { CLIP_CATEGORIES } from '../../core/src/core/categories';
 import { PATTERNS } from '../../core/src/core/patterns';
 import { FIT_KEYS } from '../../core/src/core/fit';
 import { CUT_KEYS } from '../../core/src/core/cut';
+import { WEAPON_ARCHETYPES, WEAPON_STYLES } from '../../core/src/weapons/badgun';
 import { autoSpread } from '../../core/src/core/spread';
 import { autoMarkers, completeMarkers, MARKER_IDS, MARKER_LABELS, type Markers } from '../../core/src/rigger/markers';
 import { loadModel, type Model } from '../../core/src/rigger/model';
@@ -68,6 +69,8 @@ function rigPreview(rig: RiggedModel, clip: string): { glb: Uint8Array; clip: st
   return { glb: writeRig(rig, [pick]), clip: pick.name };
 }
 
+const WEAPON_LABELS: Record<string, string> = { rifle: 'Rifle', smg: 'Submachine gun', shotgun: 'Shotgun', sniper: 'Sniper rifle', lmg: 'Machine gun', pistol: 'Pistol', crossbow: 'Crossbow', scifi: 'Sci-fi', ww1: 'WW1', ww2: 'WW2' };
+
 function catalog() {
   return {
     styles: Object.entries(STYLES).map(([id, s]) => ({ id, label: s.label, blurb: s.blurb })),
@@ -87,6 +90,8 @@ function catalog() {
     eyes: EYE_STYLES,
     mouths: MOUTH_STYLES,
     brows: BROW_STYLES,
+    weapons: WEAPON_ARCHETYPES.map((id) => ({ id, label: WEAPON_LABELS[id] ?? id })),
+    weaponStyles: WEAPON_STYLES.map((id) => ({ id, label: WEAPON_LABELS[id] ?? id[0].toUpperCase() + id.slice(1) })),
   };
 }
 

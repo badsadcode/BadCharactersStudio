@@ -17,6 +17,8 @@ public sealed class ClothingPage(StudioContext ctx) : StudioPage(ctx)
         H1("Clothing");
         Note("Generated clothes fit every body and hide the skin underneath automatically. ✂ Cut & fit re-cuts a piece: sleeves, length, looseness, position. Theme and the 🎲 Outfit reroll are on the Character page.");
 
+        Gun();
+
         foreach (var slot in Catalog.Slots)
         {
             var p = new StackPanel();
@@ -38,6 +40,41 @@ public sealed class ClothingPage(StudioContext ctx) : StudioPage(ctx)
             // dim the card when the slot is empty
             OnSync(() => card.Opacity = Doc.GetString($"{path}.id") is null or "none" ? 0.6 : 1);
         }
+    }
+
+    /// <summary>
+    /// A gun from BadGun in the hands: the recipe's <c>weapon</c>, or nothing. With one, the character gets
+    /// its aim, fire, reload, jam and butt-strike clips, fitted to that very gun.
+    /// </summary>
+    void Gun()
+    {
+        var p = new StackPanel();
+        p.Children.Add(new TextBlock { Text = "Gun", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+        Named none = new() { Id = "none", Label = "No gun" };
+        Combo("Type", Catalog.Weapons.Prepend(none), w => w.Id, "weapon.archetype", p, fallback: "none", onPick: id =>
+        {
+            if (id == "none") Doc.Set("weapon", null);
+            else Doc.Set("weapon", new JsonObject
+            {
+                ["archetype"] = id,
+                ["style"] = Doc.GetString("weapon.style") ?? "modern",
+                ["seed"] = (int)Doc.GetNumber("weapon.seed", 1),
+                ["embed"] = Doc.GetBool("weapon.embed", true),
+            });
+        });
+        var more = new StackPanel();
+        Combo("Look", Catalog.WeaponStyles, s => s.Id, "weapon.style", more);
+        Btn("🎲 Another one", () => Doc.Set("weapon.seed", JsonValue.Create(Random.Shared.Next(1, 10000))), "A different gun of the same type and look", more);
+        Check("Put the gun in the exported GLB", "weapon.embed", to: more);
+        Note("Its animations are under 🔫 Weapons on the Animations page: aim, fire, reload, clearing a jam, hitting with the stock.", more);
+        p.Children.Add(more);
+        var card = Card(p);
+        OnSync(() =>
+        {
+            var armed = Doc.GetString("weapon.archetype") is not null;
+            more.Visibility = armed ? Visibility.Visible : Visibility.Collapsed;
+            card.Opacity = armed ? 1 : 0.6;
+        });
     }
 
     /// <summary>The fold-out adjustments under a slot. The toggle lights up when anything is changed.</summary>

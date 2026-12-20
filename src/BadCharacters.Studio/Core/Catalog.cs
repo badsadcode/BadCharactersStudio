@@ -26,6 +26,9 @@ public sealed class Catalog
     public List<string> Eyes { get; set; } = [];
     public List<string> Mouths { get; set; } = [];
     public List<string> Brows { get; set; } = [];
+    /// <summary>Guns from BadGun: what kind, and in what look (core/src/weapons/badgun.ts).</summary>
+    public List<Named> Weapons { get; set; } = [];
+    public List<Named> WeaponStyles { get; set; } = [];
     /// <summary>Per-garment re-cut: sleeves, length, looseness (core/src/core/cut.ts).</summary>
     public List<AdjustKey> CutKeys { get; set; } = [];
     /// <summary>Per-garment fit: move, resize, turn (core/src/core/fit.ts).</summary>

@@ -77,6 +77,8 @@ interface Actor {
   root: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   action?: THREE.AnimationAction;
+  /** a gun's own moving parts (magazine, bolt, slide), kept in step with the body */
+  gun?: GunPart[];
   clip: string;
   meshes: THREE.Mesh[];
   helper: THREE.SkeletonHelper;
@@ -88,6 +90,46 @@ const loader = new GLTFLoader();
 const view = { shading: 'lit' as 'lit' | 'unlit' | 'wire', bones: false, sockets: false, grid: true };
 const playback = { playing: true, speed: 1 };
 let wantedClip = 'Idle';
+
+/**
+ * A gun's own clips (Weapon_Fire, Weapon_Reload, Weapon_Cycle) beside the body's: the body clip says which
+ * ones it goes with, when they start and how fast (core/src/core/guns.ts), and they follow its time.
+ */
+interface GunPart {
+  action: THREE.AnimationAction;
+  starts: number[];
+  rate: number;
+}
+function gunParts(mixer: THREE.AnimationMixer, all: THREE.AnimationClip[], info: { extras?: { props?: object } } | undefined): GunPart[] {
+  const p = (info?.extras?.props ?? {}) as Record<string, number | number[] | string | undefined>;
+  const out: GunPart[] = [];
+  const part = (name: unknown, starts: number[], rate: unknown) => {
+    const clip = all.find((x) => x.name === `Weapon_${String(name)}`);
+    if (!clip) return;
+    const action = mixer.clipAction(clip);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    action.paused = true;
+    out.push({ action, starts, rate: typeof rate === 'number' ? rate : 1 });
+  };
+  const start = typeof p.weaponStart === 'number' ? p.weaponStart : 0;
+  // once, once per shot (full auto), or once per rack (a jam)
+  const again = (p.shots ?? p.racks) as number[] | undefined;
+  if (p.weaponClip) part(p.weaponClip, Array.isArray(again) ? again.map((t) => start + t - again[0]) : [start], p.weaponRate);
+  if (p.cycleClip) part(p.cycleClip, [p.cycleStart as number], p.cycleRate);
+  return out;
+}
+function followGun(a: Actor) {
+  if (!a.gun || !a.action) return;
+  const t = a.action.time;
+  for (const g of a.gun) {
+    const from = g.starts.filter((s) => s <= t).pop();
+    g.action.paused = true;
+    g.action.enabled = true;
+    g.action.time = from === undefined ? 0 : Math.min(g.action.getClip().duration, (t - from) * g.rate);
+  }
+}
 
 async function makeActor(glb: Uint8Array, clip: string): Promise<Actor> {
   const ab = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer;
@@ -115,11 +157,15 @@ async function makeActor(glb: Uint8Array, clip: string): Promise<Actor> {
   helper.renderOrder = 9;
   const mixer = new THREE.AnimationMixer(root);
   const a: Actor = { root, mixer, clip, meshes, helper, sockets, lit: new Map(meshes.map((m) => [m, m.material])) };
-  const anim = gltf.animations[0];
+  // (a gun in the hands brings its own clips, named Weapon_…)
+  const anim = gltf.animations.find((x) => x.name === clip) ?? gltf.animations[0];
   if (anim) {
     a.action = mixer.clipAction(anim);
     a.action.play();
     a.action.paused = !playback.playing;
+    // (the loader drops a clip's extras: they're read from the file itself)
+    const defs = (gltf.parser.json as { animations?: { name?: string; extras?: { props?: object } }[] }).animations;
+    a.gun = gunParts(mixer, gltf.animations, defs?.find((x) => x.name === anim.name));
   }
   return a;
 }
@@ -325,6 +371,7 @@ async function onHost(msg: HostMessage) {
         actor.action.paused = !playback.playing;
         if (msg.time !== undefined) {
           actor.action.time = msg.time;
+          followGun(actor);
           actor.mixer.update(0);
         }
       }
@@ -440,6 +487,7 @@ function loop() {
   resize();
   const dt = clock.getDelta();
   if (actor) {
+    followGun(actor);
     actor.mixer.update(playback.playing ? dt * playback.speed : 0);
     const now = performance.now();
     if (actor.action && now - lastTimePost > 100) {

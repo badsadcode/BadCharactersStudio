@@ -22,6 +22,17 @@ export interface WeaponHold {
   muzzle?: V3;
   /** a label for exports */
   name?: string;
+  /** where the weapon's own moving parts and sockets are (weapon frame, metres), by name */
+  parts?: Record<string, V3>;
+  /** the weapon's own Reload and Cycle clips: when things happen, and which parts move */
+  reload?: WeaponAction;
+  cycle?: WeaponAction;
+}
+
+export interface WeaponAction {
+  duration: number;
+  events: Record<string, number>;
+  parts: string[];
 }
 
 const inv = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]];
