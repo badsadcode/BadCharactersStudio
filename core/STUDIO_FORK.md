@@ -216,3 +216,11 @@ having upstream, port it over deliberately, as a separate change in that repo.
 - math.ts / anim.ts: `worldPose`, `qRotate`, `qMul`, `qNorm` and `len` written out flat, without scratch arrays or
   Math.hypot. Same results; a full export of ~360 clips went from 4.3 s to 2.9 s, generating from 0.73 s to 0.40 s.
 - `src/core/elbow.ts` (new): `followElbow`, an elbow's side over a whole clip without flips (floor kit, guns).
+
+## Steady elbows (2026-12-20)
+- `elbow.ts` `steadyElbows`, the last pass over every clip (generated characters and rigged models): an arm
+  touching the body, or a hand crossing its own shoulder, used to let each frame pick the elbow's side by itself,
+  so elbows flickered in about 90 clips on every body. Such arms are now followed through the whole clip. Hands
+  stay put (one that would go through its own shoulder goes round it); steady clips are unchanged, bit for bit.
+- Works on the exported frames (30 a second) and reuses their poses: exports take about 3% longer.
+- tests/elbows.test.ts; armroom.test.ts compares an elbow's speed with its own hand's.

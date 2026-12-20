@@ -16,6 +16,7 @@ import { addPropBones } from './props';
 import { CharacterRecipe, COVERS_HEAD, GARMENTS, MaterialKind, SlotId, SLOTS, STYLES } from './recipe';
 import { assignSkinAtlas, paintSkinAtlas } from './skinpaint';
 import { buildSkeleton, computeDims, Skeleton } from './skeleton';
+import { steadyElbows } from './elbow';
 import { gunClips } from './guns';
 import { weaponClips } from './hold';
 import { withInteractions } from './interact';
@@ -433,6 +434,8 @@ export function generateCharacter(recipe: CharacterRecipe): Character {
     clips = flatFeet(sk, clips);
     // feet that should stay put stay put (no sliding while the hips sway); off = the clips as they were
     if (rc.mesh.plantFeet !== false) clips = plantStationaryFeet(sk, clips);
+    // elbows that can't decide which side of the body to pass don't flicker between the two
+    clips = steadyElbows(sk, clips);
     if (weapon) {
       // the weapon's own aim / ready clips replace the generic ones (same names) or join them
       const wc = weaponClips(sk, clips, weapon.hold);

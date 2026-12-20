@@ -11,6 +11,7 @@ import type { CoreMarkers } from './markers';
 import type { Model } from './model';
 import { computeWeights } from './weights';
 import { canonicalSkeleton, computeRetarget, retargetClip, type RetargetOptions } from './retarget';
+import { steadyElbows } from '../core/elbow';
 import { plantStationaryFeet } from '../core/ik';
 import { climbContact, flatFeet, headRoom, levelPelvis } from '../core/level';
 import { withInteractions } from '../core/interact';
@@ -81,6 +82,7 @@ export function prepareRig(model: Model, markers: CoreMarkers, name = 'Imported'
   // generated characters
   clips = flatFeet(withoutFingers(sk), clips);
   if (opts.plantFeet !== false) clips = plantStationaryFeet(withoutFingers(sk), clips);
+  clips = steadyElbows(withoutFingers(sk), clips);
   return {
     model, name, fitted, clips, joints, weights,
     options: { stance: ro.stance ?? 1, plantFeet: opts.plantFeet !== false, palms: opts.palms !== false, fingers: opts.fingers ?? 0 },
