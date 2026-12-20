@@ -269,7 +269,7 @@ export function reactionClips(sk: Skeleton, clips: Clip[]): Clip[] {
       { t: 2.5, pitch: 0, l: [0, 3], r: [0, 3], spine: 0, neck: 0, armL: hang(1), armR: hang(-1), elbow: 8 },
     ], 1.2, false),
     getUp(sk, 'GetUpFromFront', 2.7, [
-      { t: 0, pitch: 88, l: [0, 4], r: [0, 4], spine: 0, neck: -45, armL: [0.55, 0.25, 0.8], armR: [-0.55, 0.25, 0.8], elbow: 90 },
+      { t: 0, pitch: 88, l: [0, 4], r: [0, 4], spine: 0, neck: -45, armL: [0.8, 0.55, 0.04], armR: [-0.8, 0.55, 0.04], elbow: 8 },
       { t: 0.65, pitch: 72, l: [72, 92], r: [72, 92], spine: 4, neck: -40, armL: down(1, 72), armR: down(-1, 72), elbow: 4 },
       { t: 1.25, pitch: 0, l: [0, 92], r: [0, 92], spine: 6, neck: -4, armL: [0.25, -0.9, 0.3], armR: [-0.25, -0.9, 0.3], elbow: 20 },
       { t: 1.85, pitch: 6, l: [86, 88], r: [0, 92], spine: 14, neck: -8, armL: [0.3, -0.75, 0.6], armR: [-0.3, -0.85, 0.4], elbow: 25 },

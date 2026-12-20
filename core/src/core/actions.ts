@@ -21,6 +21,9 @@ import { survivalClips } from './survival';
 import { elbowRoom, handRoom, type TorsoProfile } from './torso';
 import { fightClips, type FistSpec } from './fight';
 import { rpgClips } from './rpg';
+import { reactionClips } from './deaths';
+import { hordeClips } from './horde';
+import { siegeClips } from './siege';
 import { zombieClips } from './zombies';
 import { meleeClips } from './melee';
 
@@ -298,7 +301,18 @@ export function actionClips(sk: Skeleton, clips: Clip[], torso?: TorsoProfile): 
   // ───────────────────────────────────────────────────────── zombies, and fighting them
   {
     const ctx = { sk, legLen: d.hipY, reach: armReach, grips: (pose: Pose, list: Grip[]) => grips(pose, pose.rot, list, true), hold: (pose: Pose, list: Grip[]) => grips(pose, pose.rot, list) };
-    out.push(...zombieClips(ctx), ...meleeClips(ctx));
+    const zombies = zombieClips(ctx);
+    const horde = hordeClips(ctx, zombies[0]);
+    const named = (list: Clip[], n: string) => list.find((c) => c.name === n)!;
+    const siege = siegeClips(ctx, {
+      zombieIdle: zombies[0],
+      zombieSprint: named(horde, 'ZombieSprint'),
+      zombieCrawl: named(horde, 'ZombieCrawl'),
+      idle,
+      sprint: clip('Sprint'),
+      getUp: named(reactionClips(sk, clips), 'GetUpFromFront'),
+    });
+    out.push(...zombies, ...horde, ...siege, ...meleeClips(ctx));
   }
 
   // ───────────────────────────────────────────────────────── one-handed sword (right hand)

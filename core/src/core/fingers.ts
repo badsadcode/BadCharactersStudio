@@ -164,12 +164,12 @@ export const SHAPES: Record<string, HandShape> = {
 
 /** which shape a clip's hands make, by name; [left, right] when they differ */
 const RULES: [RegExp, string | [string, string]][] = [
-  [/^(Upper_)?(Punch|Fight(?!FrontKick|Roundhouse))/, 'fist'],
+  [/^(Upper_)?(BangDoor|Punch|Fight(?!FrontKick|Roundhouse))/, 'fist'],
   [/^(Upper_)?(Point)/, ['relaxed', 'point']],
   [/^(Upper_)?Stomp/, 'fist'],
   // half-curled claws that can still take hold
-  [/^(Upper_)?Zombie(Lunge|GrabBite)/, 'claw'],
-  [/^(Upper_)?(Shove|Wave|Clap|Surrender|Stretch|Shrug|Swim|Float|Dive|WarmHands|Fall|Jump|Vault|Crawl|Prone|GetUp|Death|Corpse|GK(Ready|Dive|Catch)|SoccerCelebrate|RpgCast|RpgChannel|RpgHeal|RpgArgue|RpgTalkAnimated)/, 'open'],
+  [/^(Upper_)?Zombie(Lunge|GrabBite|Sprint|Crawl|Feed|AnkleGrab|Bang)/, 'claw'],
+  [/^(Upper_)?(HoldDoor|AnkleGrabbed|TurnStartled|ScootBack|SprintTrip|Shove|Wave|Clap|Surrender|Stretch|Shrug|Swim|Float|Dive|WarmHands|Fall|Jump|Vault|Crawl|Prone|GetUp|Death|Corpse|GK(Ready|Dive|Catch)|SoccerCelebrate|RpgCast|RpgChannel|RpgHeal|RpgArgue|RpgTalkAnimated)/, 'open'],
   [/^(Upper_)?(Rifle|Pistol|Weapon_|Bow|Crossbow|Sword|Staff|Axe|Shovel|Saw|Hammer|Weld|Fish|Drive|Ride|PushCart|Carry|Bat(Ready|Swing)|SweepOar|PoleRaft|DropAnchor|RaiseAnchor|Climb|RockClimb|Ladder|Ledge|OpenDoor|CloseDoor|Rpg(Sword|Shield|Greatsword)|SitEat|SitDrink|Eat|Drink|Phone|Read|Craft|PourCan|PullStart|FillBottle|StirPot|SearchTrunk|OpenTrunk|CloseTrunk|EnterCar|ExitCar|GKThrow|GKPunt|SoccerThrowIn)/, 'grip'],
 ];
 

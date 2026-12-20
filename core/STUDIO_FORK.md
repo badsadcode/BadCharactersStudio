@@ -162,3 +162,26 @@ having upstream, port it over deliberately, as a separate change in that repo.
   (opt-in; existing clips unchanged).
 - tests/setup.ts: a breath after every test, so long computations no longer trip the runner's own timeout.
 - "Baseball bat" in the prop slot; a "Zombies" clip category (ZombieWalk moved there); a `claw` hand shape.
+
+## The horde (2026-12-20)
+- `src/core/horde.ts` (new): ZombieSprint, ZombieSprintLeap, ZombieCrawl, ZombieCrawlOnto, ZombieFeedDown,
+  ZombieFeed, ZombieFeedUp, ZombieFeedOver, DeathDevoured, CorpseDevoured.
+- They chain: Idle → FeedDown → Feed → FeedUp → Idle; Sprint → SprintLeap → FeedOver;
+  Crawl → CrawlOnto → FeedOver; DeathDevoured → CorpseDevoured.
+- Placing them: `foodZ` / `foodY` is where the body should be in front of a kneeling zombie. For the ones on
+  top, the victim's origin goes at `victimZ` in the zombie's frame, turned 180° (`victimStartZ` before the
+  leap or climb). `hipsZ` is where the victim's hips lie in their own frame.
+- `floorClip` inside it: poses on the floor with each ankle, knee and palm on its own track; kneeling knees
+  rest on the floor and set the hips' height, and knees and toes are kept out of the floor.
+- tests/horde.test.ts: pops, seams, floor, hand-overs, skating, and teeth meeting the body, in four styles.
+
+## The siege (2026-12-20)
+- `src/core/siege.ts` (new). Zombies: ZombieBang, ZombieBangLow (walls, doors, fences; `wallZ`, `hits`),
+  ZombieAnkleGrab, ZombieTurnLeft / TurnRight / TurnAround (`turnDeg`, like the other turns), ZombieDormant,
+  ZombieRise, ZombieTrip. Survivors: BangDoor, HoldDoor (`jolts`), AnkleGrabbed, TurnStartled, ScootBack, SprintTrip.
+- Chains: ZombieSprint → ZombieTrip → ZombieDormant → ZombieRise → ZombieIdle; Sprint → SprintTrip →
+  GetUpFromFront. ZombieAnkleGrab and AnkleGrabbed run on one clock: start both at once, the victim at
+  `victimZ` in front of the zombie, facing the same way.
+- horde.ts exports its floor kit (`floorKit`, `bridge`, `measurer`, `dedupe`).
+- deaths.ts: GetUpFromFront started with its forearms under the floor; they now lie on it.
+- tests/siege.test.ts: pops, seams, floor, walls, turns, hand-overs and the ankle grip, in four styles.
