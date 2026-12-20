@@ -155,6 +155,7 @@ describe('animation', () => {
       'ZombieBang', 'BangDoor', 'HoldDoor', 'ZombieBangLow', 'ZombieAnkleGrab', 'AnkleGrabbed', 'ZombieTurnLeft', 'ZombieTurnRight', 'ZombieTurnAround', 'TurnStartled', 'ZombieDormant', 'ZombieRise', 'ZombieTrip', 'SprintTrip', 'ScootBack',
       'OneHandSwing', 'OneHandOverhead', 'OneHandTired', 'KnifeStab', 'GroundFinish', 'ZombieGrabFail', 'BreakFree', 'Bitten', 'ZombieStealthKilled', 'StealthKill',
       'WindowSashOpen', 'WindowSashClose', 'WindowHingeOpen', 'WindowHingeClose', 'SlideDoorOpen', 'SlideDoorClose', 'FenceVault', 'FenceVaultRun', 'RestSitDown', 'RestIdle', 'RestStandUp',
+      'WindowSmash', 'WindowClimbThrough', 'DoorPry', 'BarricadeNail', 'FurniturePush', 'PeekCornerRight', 'PeekCornerLeft', 'ListenDoor',
       'BatReady', 'BatSwing', 'Shove', 'Stomp',
       'SwordSlash', 'SwordOverhead', 'SwordThrust', 'StaffThrust', 'StaffSwing', 'StaffOverhead', 'AxeChop', 'ShovelDig',
       'Saw', 'Hammer', 'Weld', 'FishCast', 'FishIdle', 'FishReel',

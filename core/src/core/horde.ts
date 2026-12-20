@@ -285,7 +285,7 @@ export function floorKit(ctx: SurvivalCtx): Floor {
     if (easeElbows)
       keys = keys.map((k) => {
         const own = (h?: Palm) => (h?.at && h.own === undefined ? { ...h, own: 0 } : h);
-        return { ...k, ...(k.hL ? { hL: own(k.hL) } : {}), ...(k.hR ? { hR: own(k.hR) } : {}), guard: 1 };
+        return { ...k, ...(k.hL ? { hL: own(k.hL) } : {}), ...(k.hR ? { hR: own(k.hR) } : {}), guard: k.guard ?? 1 };
       });
     for (const k of keys) for (const [n, v] of Object.entries(flatten(k))) (tracks[n] ??= []).push([k.t, v]);
     const fns = Object.entries(tracks).map(([n, k]) => [n, k.length < 2 ? () => k[0][1] : extra.loop ? periodic([...k, [T, k[0][1]]], T) : (t: number) => spline(k, t)] as const);

@@ -26,14 +26,14 @@ export interface SurvivorBase {
   zombieDormant: Clip;
 }
 
-export function survivorClips(ctx: SurvivalCtx, base: SurvivorBase): Clip[] {
+/** what every survivor clip is built from: the standing pose, feet, palms, and `act` to make a clip */
+export function survivorKit(ctx: SurvivalCtx, base: Pick<SurvivorBase, 'idle'>) {
   const { sk, reach: r } = ctx;
   const d = sk.dims;
   const L = ctx.legLen;
   const W = (n: string) => sk.bones[sk.index[n]].world;
   const kit = floorKit(ctx);
   const measure = measurer(ctx);
-  const out: Clip[] = [];
   const [ankleX, ankleY, ankleZ] = W('LeftFoot');
   const hipY = W('Hips')[1];
   const sx = W('LeftUpperArm')[0];
@@ -76,11 +76,26 @@ export function survivorClips(ctx: SurvivalCtx, base: SurvivorBase): Clip[] {
     springs?: Spring[];
     ends?: number;
     tweak?: (f: Record<string, number>, t: number) => void;
+    /** 0: hands on scenery right in front of the chest may go there (the shoulder guard would shove them on through it) */
+    guard?: number;
   }
   const act = (name: string, T: number, keys: FloorKey[], o: Act = {}) => {
-    const c = kit.clip(name, T, dedupe([stand, ...keys, { ...(o.end ?? stand), t: T }]), { travel: o.travel, info: o.info }, o.tweak, true);
+    const all = [stand, ...keys, { ...(o.end ?? stand), t: T }].map((k) => (o.guard === undefined ? k : { ...k, guard: o.guard }));
+    const c = kit.clip(name, T, dedupe(all), { travel: o.travel, info: o.info }, o.tweak, true);
     if (!o.travel) delete c.travel;
     const b = bridge(loose(sk, c, o.springs ?? head()), o.from ?? base.idle, o.to ?? base.idle, o.ends ?? 0.2);
+    return b;
+  };
+
+  return { sk, d, r, L, W, kit, measure, ankleX, ankleY, ankleZ, hipY, sx, shY, handH, leg, lowAnkle, pi, straight, stand, head, ft, step, hold, open, hp, act };
+}
+
+export function survivorClips(ctx: SurvivalCtx, base: SurvivorBase): Clip[] {
+  const s = survivorKit(ctx, base);
+  const { sk, d, r, L, W, kit, measure, ankleX, ankleY, ankleZ, hipY, sx, shY, handH, leg, lowAnkle, pi, stand, head, ft, step, hold, open, hp } = s;
+  const out: Clip[] = [];
+  const act = (...a: Parameters<typeof s.act>) => {
+    const b = s.act(...a);
     out.push(b);
     return b;
   };

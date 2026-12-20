@@ -166,7 +166,10 @@ export const SHAPES: Record<string, HandShape> = {
 const RULES: [RegExp, string | [string, string]][] = [
   // a tool in the right hand, the left one free
   [/^(Upper_)?(OneHand|KnifeStab|GroundFinish|StealthKill)/, ['relaxed', 'grip']],
-  [/^(Upper_)?(WindowHinge|SlideDoor)/, 'grip'],
+  [/^(Upper_)?(WindowHinge|SlideDoor|DoorPry)/, 'grip'],
+  // the plank is pressed flat; the hammer is held
+  [/^(Upper_)?BarricadeNail/, ['open', 'grip']],
+  [/^(Upper_)?(WindowClimb|FurniturePush|PeekCorner|ListenDoor)/, 'open'],
   [/^(Upper_)?(BangDoor|Punch|Fight(?!FrontKick|Roundhouse))/, 'fist'],
   [/^(Upper_)?(Point)/, ['relaxed', 'point']],
   [/^(Upper_)?Stomp/, 'fist'],

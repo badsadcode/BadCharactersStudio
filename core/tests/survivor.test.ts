@@ -145,7 +145,7 @@ for (const style of ['realistic', 'chibi', 'blocky', 'pixel'] as StyleId[])
   });
 
 describe('one-handed weapons', () => {
-  for (const id of ['hatchet', 'crowbar', 'knife'])
+  for (const id of ['hatchet', 'crowbar', 'knife', 'hammer'])
     it(`${id} builds and exports`, () => {
       const rc = randomRecipe(6, 'realistic', 'casual', 'human');
       rc.outfit.prop = { ...rc.outfit.prop, id };

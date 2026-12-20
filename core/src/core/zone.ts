@@ -202,7 +202,7 @@ export function buildZone(c: WardrobeCtx) {
 
   // ───────────────────────────────────────────────────────── one-handed weapons (right hand, along the tool socket)
   const tool = id('prop');
-  if ((tool === 'hatchet' || tool === 'crowbar' || tool === 'knife') && c.rc.mesh.exportProps) {
+  if ((tool === 'hatchet' || tool === 'crowbar' || tool === 'knife' || tool === 'hammer') && c.rc.mesh.exportProps) {
     const f = handToolFrame(k.sk, -1);
     const o = add(k.sk.bones[k.sk.index.RightHand].world, f.offset);
     const ax = qRotate(f.rot, [0, 0, 1]);
@@ -216,6 +216,11 @@ export function buildZone(c: WardrobeCtx) {
       // the head: a block behind the shaft, thinning to a wide edge in front
       const H = (s: number, a: number, b: number, mid = 0.265) => ring(add(add(o, scale(ax, mid * u)), scale(p, s * u)), ax, q, a * u, b * u, 6, w);
       out.push({ name: 'prop.hatchet.head', material: 'prop.metal', capStart: true, capEnd: true, lod: 'small', rings: [H(-0.035, 0.024, 0.015), H(0.018, 0.026, 0.016), H(0.06, 0.034, 0.008, 0.26), H(0.1, 0.052, 0.0015, 0.252)] });
+    } else if (tool === 'hammer') {
+      out.push({ name: 'prop.hammer', material: 'prop', capStart: true, capEnd: true, rings: [R(-0.08, 0.016, 0.012), R(-0.04, 0.014, 0.011), R(0.12, 0.012, 0.009), R(0.27, 0.011, 0.008)] });
+      // the head across the top: the face toward the fingers, the claw curling back behind
+      const H = (s: number, a: number, b: number, mid = 0.28) => ring(add(add(o, scale(ax, mid * u)), scale(p, s * u)), ax, q, a * u, b * u, 6, w);
+      out.push({ name: 'prop.hammer.head', material: 'prop.metal', capStart: true, capEnd: true, lod: 'small', rings: [H(-0.075, 0.004, 0.006, 0.31), H(-0.05, 0.011, 0.008, 0.295), H(-0.015, 0.016, 0.012), H(0.02, 0.016, 0.014), H(0.035, 0.015, 0.015), H(0.05, 0.016, 0.016)] });
     } else if (tool === 'crowbar') {
       out.push({ name: 'prop.crowbar', material: 'prop', capStart: true, capEnd: true, rings: [R(-0.14, 0.003, 0.014, 0.012, 4), R(-0.1, 0.01, 0.01, 0, 4), R(0.36, 0.01, 0.01, 0, 4), R(0.4, 0.011, 0.01, 0.01, 4), R(0.42, 0.013, 0.011, 0.04, 4), R(0.405, 0.008, 0.013, 0.075, 4), R(0.385, 0.003, 0.015, 0.09, 4)] });
     } else {

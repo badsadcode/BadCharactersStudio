@@ -224,3 +224,14 @@ having upstream, port it over deliberately, as a separate change in that repo.
   stay put (one that would go through its own shoulder goes round it); steady clips are unchanged, bit for bit.
 - Works on the exported frames (30 a second) and reuses their poses: exports take about 3% longer.
 - tests/elbows.test.ts; armroom.test.ts compares an elbow's speed with its own hand's.
+
+## Breaking in and barricading (2026-12-21)
+- `src/core/barricade.ts` (new): WindowSmash, WindowClimbThrough, DoorPry (crowbar), BarricadeNail (hammer),
+  FurniturePush, PeekCornerRight / Left, ListenDoor. Idle to Idle; `info` says where the glass, sill, door, plank,
+  nails or wardrobe are and when things happen. Category `barricade` ("Break in & barricade").
+- The scenery goes where the clip meant it, or further out when a big head or chest would get there first
+  (chibi hands then fall a little short of it). The glass is where the elbow lands; the door where the ear does.
+- survivor.ts: its helpers moved into an exported `survivorKit`; `act` takes `guard: 0` for hands on scenery
+  right in front of the chest. horde.ts: a key's own `guard` is kept (default 1, so nothing else changed).
+- New prop `hammer` (claw hammer, one hand), also for the one-handed fighting clips.
+- tests/barricade.test.ts.

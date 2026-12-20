@@ -504,6 +504,7 @@ export const GARMENTS: Record<SlotId, Record<string, { label: string; kind: Mate
     bat: { label: 'Baseball bat', kind: 'leather', colors: ['#b98a52', '#8a5a32', '#2b2622', '#c9a26a'] },
     hatchet: { label: 'Hatchet', kind: 'leather', colors: ['#a9794a', '#7a5230', '#b03a2a'] },
     crowbar: { label: 'Crowbar', kind: 'metal', colors: ['#a8332a', '#2e3f55', '#2b2b2d'] },
+    hammer: { label: 'Claw hammer', kind: 'leather', colors: ['#b98a52', '#2b2622', '#a8332a'] },
     knife: { label: 'Hunting knife', kind: 'leather', colors: ['#2b2622', '#6a4a30', '#3d4a38'] },
   },
 };

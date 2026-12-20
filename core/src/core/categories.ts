@@ -24,6 +24,7 @@ export const CLIP_CATEGORIES: ClipCategory[] = [
   { id: 'ride', label: 'Ride & drive', icon: '🐎', match: /^(Ride|Drive|PushCart|EnterCar|ExitCar|OpenTrunk|SearchTrunk|CloseTrunk)/ },
   { id: 'tools', label: 'Tools & work', icon: '🪓', match: /^(Craft|Axe|Shovel|Saw|Hammer|Weld|Fish)/ },
   { id: 'boat', label: 'Boat & raft', icon: '🛶', match: /^(SweepOar|PoleRaft|DropAnchor|RaiseAnchor)/ },
+  { id: 'barricade', label: 'Break in & barricade', icon: '🔨', match: /^(WindowSmash|WindowClimb|DoorPry|BarricadeNail|FurniturePush|PeekCorner|ListenDoor)/ },
   { id: 'survival', label: 'Survival', icon: '🔥', match: /^(BangDoor|HoldDoor|AnkleGrabbed|TurnStartled|ScootBack|SprintTrip|Search|PourCan|PullStart|FillBottle|Bandage|StirPot|WarmHands|CatchBreath)/ },
   { id: 'carry', label: 'Carry & doors', icon: '📦', match: /^(Window(Sash|Hinge)|SlideDoor|Carry|OpenDoor|CloseDoor)/ },
   { id: 'everyday', label: 'Everyday', icon: '☕', match: /^(Rest(SitDown|Idle|StandUp)|Sit|Stand|Eat|Drink|Talk|Sleep|Wave|Lean|Cross|Hands|Point|Shrug|Clap|Stretch|Yawn|Scratch|Check|Knock|Phone|Read|Listen)/ },
